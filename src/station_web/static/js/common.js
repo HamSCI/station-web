@@ -538,6 +538,12 @@ const SCIENCE_NAV_ITEMS = [
     { href: '/static/grape.html', label: 'GRAPE', also: ['/grape'] },
 ];
 
+/** The magnetometer page (gmag-webui), through station-web's own viewer proxy.
+ *  renderSiteNav adds it only where /api/features says ``magnetometer``. */
+const MAG_NAV_ITEMS = [
+    { href: '/viewer/gmag-webui/', label: 'Magnetometer' },
+];
+
 /** Entries that close the bar on every station, after the science pages
  *  when this station serves them (Michael, 2026-10-29: Documentation and
  *  Commands belong in the bar, not as small links at the bottom). */
@@ -550,10 +556,10 @@ const TRAILING_NAV_ITEMS = [
 ];
 
 /** The nav links as HTML, the entry for ``pathname`` marked current. */
-function siteNavHTML(pathname, withScience = true) {
+function siteNavHTML(pathname, withScience = true, withMag = false) {
     const path = pathname || '/';
     const items = (withScience ? NAV_ITEMS.concat(SCIENCE_NAV_ITEMS) : NAV_ITEMS)
-        .concat(TRAILING_NAV_ITEMS);
+        .concat(withMag ? MAG_NAV_ITEMS : [], TRAILING_NAV_ITEMS);
     return items.map(item => {
         const current = item.href === path || (item.also || []).includes(path);
         return `<a href="${escapeHtml(item.href)}" class="nav-link${current ? ' active' : ''}"` +
@@ -571,8 +577,9 @@ function renderSiteNav() {
     // call leaves the core pages: no link to a page that may not exist.
     if (typeof fetch === 'function') {
         fetch('/api/features').then(r => (r.ok ? r.json() : null)).then(f => {
-            if (f && f.science === true) {
-                nav.innerHTML = siteNavHTML(window.location.pathname, true);
+            if (f && (f.science === true || f.magnetometer === true)) {
+                nav.innerHTML = siteNavHTML(window.location.pathname,
+                                            f.science === true, f.magnetometer === true);
             }
         }).catch(() => {});
     }
@@ -832,6 +839,7 @@ window.statusKind = statusKind;
 window.statusBadge = statusBadge;
 window.NAV_ITEMS = NAV_ITEMS;
 window.SCIENCE_NAV_ITEMS = SCIENCE_NAV_ITEMS;
+window.MAG_NAV_ITEMS = MAG_NAV_ITEMS;
 window.TRAILING_NAV_ITEMS = TRAILING_NAV_ITEMS;
 window.siteNavHTML = siteNavHTML;
 window.renderSiteNav = renderSiteNav;
