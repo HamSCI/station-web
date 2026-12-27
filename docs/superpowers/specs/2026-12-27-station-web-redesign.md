@@ -137,7 +137,7 @@ supplied the X-rays.
 | | WWV/H | hf-timestd, hamsci-physics | How do WWV, WWVH, BPM and WWVB arrive here? |
 | **Spots** | WSPR | wspr-recorder | Which beacons do we hear, and how strong? |
 | | FT8, FT4 and MSK144 | psk-recorder, meteor-scatter | Who do we hear, and from where?  Who came by way of a meteor? |
-| **Soundings** | Chirps | chirp-recorder | Which CODAR transmitters do we hear, and by what paths? |
+| **Soundings** | Chirps | chirp-recorder | Which CODAR sweeps do we hear, and with what delays? |
 | | HFDL | hfdl-recorder | Which aircraft ground stations do we hear, and with what delay? |
 | | Digisonde | digisonde-recorder | What did each sounder's sweep show? |
 | | HF-TEC | hf-tec | How many electrons lie along each beacon's path? |
@@ -222,8 +222,10 @@ must come from the same code, or they will drift apart.
 shares it with the rest, and stops it a minute after the last one leaves.  A station with no readers
 does no extra work.
 
-One command fails today.  On AC0G-ND `smd watch chirp` looks for its data in `physics`, and
-chirp-recorder now writes to `rows`.  That needs a fix before the Chirps page can use it.
+`smd watch chirp` failed on both stations we tried on 2026-12-27.  v3.103 repairs it: every 30
+seconds it counts the echoes on each sweep.  chirp-recorder can't yet say which transmitter sent an
+echo, only which ones share that sweep, so the Chirps page names no single transmitter and draws no
+map.
 
 ### The command beside the page
 
