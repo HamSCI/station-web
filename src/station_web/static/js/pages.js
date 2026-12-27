@@ -319,6 +319,222 @@
         return box;
     }
 
+    // ── Now: a client's live rows, as `smd watch` prints them ───────────
+    const LIVE_MS = 5000;
+    const LIVE_ROWS = 60;       // older blocks join the table up to this many rows
+    const LIVE_BLOCKS = 20;
+    const NAMES = { mhz: 'MHz', sweep_khz_s: 'Sweep (kHz/s)' };
+    const UNITS = { db: 'dB', s: 's', ms: 'ms', hz: 'Hz', dbm: 'dBm', nt: 'nT', c: '°C' };
+    const WORDS = { snr: 'SNR', dt: 'DT' };
+
+    /** "delay_ms" reads "Delay (ms)".  A column nobody named still reads. */
+    function columnName(k) {
+        if (NAMES[k]) return NAMES[k];
+        const parts = k.split('_');
+        const unit = parts.length > 1 && UNITS[parts[parts.length - 1]];
+        const base = (unit ? parts.slice(0, -1) : parts).join(' ');
+        const word = WORDS[base] || (base.length === 1 ? base.toUpperCase()
+            : base.charAt(0).toUpperCase() + base.slice(1));
+        return unit ? `${word} (${unit})` : word;
+    }
+
+    /** Numbers in one column share their decimals, so the points line up. */
+    function liveTable(rows) {
+        const keys = [...new Set(rows.flatMap(r => Object.keys(r)))];
+        const isNum = k => rows.some(r => typeof r[k] === 'number');
+        const places = {};
+        keys.filter(isNum).forEach(k => {
+            places[k] = Math.max(...rows.map(r => (typeof r[k] === 'number'
+                ? (String(r[k]).split('.')[1] || '').length : 0)));
+        });
+        const cell = (r, k) => {
+            const v = r[k];
+            if (v === null || v === undefined || v === '') return '';
+            return typeof v === 'number' ? v.toFixed(places[k]) : String(v);
+        };
+        const cls = k => (isNum(k) ? 'num' : '');
+        return el('div', { cls: 'scroll live' }, el('table', null,
+            el('thead', null, el('tr', null, ...keys.map(k => el('th', { text: columnName(k), cls: cls(k) })))),
+            el('tbody', null, ...rows.map(r => el('tr', null,
+                ...keys.map(k => el('td', { text: cell(r, k), cls: cls(k) })))))));
+    }
+
+    function picker(label, options, value, change) {
+        const s = el('select', { attr: { 'aria-label': label } },
+            ...options.map(([v, t]) => el('option', { text: t, attr: { value: v } })));
+        s.value = value;
+        s.addEventListener('change', () => change(s.value));
+        return el('label', { cls: 'pick' }, el('span', { text: label }), s);
+    }
+
+    /** One watch on the page.  The feed always runs `-v`; the controls choose
+     *  from its rows here, by the command's own rules, so two readers can
+     *  look at the same watch in two ways. */
+    function liveWatch(name) {
+        const host = el('section', { cls: 'watch' });
+        const controls = el('div', { cls: 'picks' });
+        const body = el('div', null, el('p', { cls: 'dim', text: 'Asking the station...' }));
+        const command = el('div');
+        host.append(controls, body, command);
+        let blocks = [];
+        let info = null;
+        let asked = Date.now();
+        let drawn = '';
+        const pick = { band: '', n: '5', receiver: '' };
+
+        function chosen(b) {
+            const seen = {};
+            const all = (b.rows || []).filter(r => !pick.band || r.band === pick.band);
+            const kept = pick.n === 'all' ? all : all.filter(r => {
+                const k = info.per.map(p => r[p]).join('|');
+                seen[k] = (seen[k] || 0) + 1;
+                return seen[k] <= Number(pick.n);
+            });
+            const whole = pick.band ? (b.bands || {})[pick.band] || 0
+                : (b.rows || []).length + (b.more || 0);
+            return { rows: kept.map(r => ('time' in r ? r : { time: b.time, ...r })),
+                     left: Math.max(0, whole - kept.length) };
+        }
+
+        function cliText() {
+            const say = [info.command];
+            if (pick.receiver) say.push('--receiver', pick.receiver);
+            if (pick.band) say.push('--band', pick.band);
+            if (pick.n === 'all') say.push('-v');
+            else if (pick.n !== '0') say.push(pick.n);
+            return say.join(' ');
+        }
+
+        function drawControls() {
+            const bands = [...new Set(blocks.flatMap(b => Object.keys(b.bands || {})).concat(pick.band || []))]
+                .sort((a, b) => parseInt(b, 10) - parseInt(a, 10));
+            const rx = [...new Set(blocks.map(b => b.receiver).filter(Boolean).concat(pick.receiver || []))].sort();
+            const want = JSON.stringify([bands, rx]);
+            if (want === drawn) return;         // an open menu stays open
+            drawn = want;
+            const set = k => v => {
+                pick[k] = v;
+                // The command has no counts for one band alone: with --band it
+                // lists spots.  So the page offers one or the other.
+                if (pick.band && pick.n === '0') {
+                    if (k === 'band') pick.n = 'all'; else pick.band = '';
+                    drawn = '';
+                    drawControls();
+                }
+                drawBody();
+            };
+            const each = info.each ? ` ${info.each}` : '';
+            controls.replaceChildren(...[
+                rx.length > 1 ? picker('Receiver', [['', 'All'], ...rx.map(r => [r, r])], pick.receiver, set('receiver')) : null,
+                info.band ? picker('Band', [['', 'All bands'], ...bands.map(b => [b, b])], pick.band, set('band')) : null,
+                picker('Show', [['0', 'Counts only'], ['5', `First 5${each}`], ['20', `First 20${each}`],
+                                ['all', 'Everything']], pick.n, set('n')),
+            ].filter(Boolean));
+        }
+
+        function counts(b) {
+            if (pick.band) return `${pick.band}: ${(b.bands || {})[pick.band] || 0}`;
+            const parts = Object.entries(b.summary || {}).map(([k, v]) => `${k} ${v}`);
+            return parts.join(', ');
+        }
+
+        function drawBody() {
+            const mine = blocks.filter(b => !pick.receiver || b.receiver === pick.receiver);
+            command.replaceChildren(cli(cliText()));
+            if (!mine.length) return;
+            const kids = [];
+            const alert = mine[0].alert;
+            if (alert) kids.push(el('p', { cls: 'warn', text: alert }));
+            const latest = mine[0];
+            kids.push(el('p', { cls: 'latest' }, el('b', { text: `${latest.time} UTC` }),
+                el('span', { text: `  ${counts(latest)}` })));
+            const bands = Object.entries(latest.bands || {});
+            if (bands.length && !pick.band) {
+                kids.push(el('p', { cls: 'dim', text: bands.map(([b, n]) => `${b}: ${n}`).join('   ') }));
+            }
+            if (pick.n !== '0') {
+                let rows = [];
+                let left = 0;
+                for (const b of mine) {
+                    const c = chosen(b);
+                    if (rows.length && rows.length + c.rows.length > LIVE_ROWS) break;
+                    rows = rows.concat(c.rows);
+                    left += c.left;
+                }
+                kids.push(rows.length ? liveTable(rows)
+                    : el('p', { cls: 'dim', text: pick.band ? `Nothing on ${pick.band} in these minutes.`
+                        : 'Nothing heard in these minutes.' }));
+                if (rows.length && left) kids.push(el('p', { cls: 'note', text: `${left} more not shown.` }));
+            }
+            if (mine.length > 1) {
+                kids.push(fold(`earlier-${name}`, 'Counts before this', `${mine.length - 1} ${mine.length === 2 ? 'line' : 'lines'}`,
+                    el('ul', { cls: 'fold-list' }, ...mine.slice(1).map(b => el('li', {
+                        text: `${b.time}  ${pick.receiver || !b.receiver ? '' : `${b.receiver}  `}${counts(b)}` })))));
+            }
+            body.replaceChildren(...kids);
+        }
+
+        function say(text) { if (!blocks.length) body.replaceChildren(el('p', { cls: 'dim', text })); }
+
+        async function step() {
+            if (document.hidden) { asked = Date.now(); return; }   // nobody looks: let the watch end
+            const since = blocks.length ? blocks[0].at : 0;
+            let d;
+            try {
+                const r = await fetch(`/api/pages/watch/${name}?since=${since}`, { method: 'POST' });
+                if (!r.ok) throw new Error(String(r.status));
+                d = await r.json();
+            } catch (e) {
+                body.replaceChildren(el('p', { cls: 'warn', text: 'The station stopped answering.  This page keeps asking.' }));
+                return;
+            }
+            const first = !info;
+            info = d;
+            if (d.state === 'off') {
+                say('This station has no live feed yet.  A terminal shows the same rows.');
+                command.replaceChildren(cli(d.command));
+                return;
+            }
+            const fresh = d.blocks.length > 0;
+            blocks = d.blocks.concat(blocks).slice(0, LIVE_BLOCKS);
+            if (first || fresh) { drawControls(); drawBody(); }
+            if (d.error) {
+                body.replaceChildren(el('p', { cls: 'warn', text: `The watch stopped: ${d.error}` }));
+            } else if (d.state === 'waiting' && Date.now() - asked > 30000) {
+                body.replaceChildren(el('p', { cls: 'warn', text: 'The live feed doesn\'t answer.  A terminal still shows the rows.' }));
+            } else if (d.state === 'on') {
+                asked = Date.now();
+                say('Listening.  The first rows come within half a minute.');
+                if (!fresh && blocks.length && body.querySelector(':scope > .warn:only-child')) drawBody();
+            }
+        }
+        step();
+        setInterval(step, LIVE_MS);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) step(); });
+        return host;
+    }
+
+    /** The parts of a client's page that redraw each minute, and between
+     *  them the live rows, which keep their own time. */
+    let livePart = null;
+    function drawClient(p, d) {
+        const [above, below] = clientPage(p, d);
+        if (livePart) {
+            if (livePart.parentNode) {
+                livePart.previousSibling.replaceWith(above);
+                livePart.nextSibling.replaceWith(below);
+            } else {                    // the page showed an error in between
+                $('main').replaceChildren(above, livePart, below);
+            }
+            return;
+        }
+        const names = p.watch.map(c => /^smd watch (wspr|psk|meteor|chirp|hfdl|mag)$/.exec(c)).filter(Boolean).map(m => m[1]);
+        const rest = p.watch.filter(c => !names.some(n => c === `smd watch ${n}`));
+        livePart = el('div', null, p.watch.length ? el('h2', { text: 'Now', attr: { style: 'margin-top:32px' } }) : null,
+            ...names.map(liveWatch), ...rest.map(cli));
+        $('main').replaceChildren(above, livePart, below);
+    }
+
     function clientPage(p, d) {
         const kids = [el('h1', { text: p.title }), el('p', { cls: 'age', text: p.question }),
             el('p', { attr: { style: 'margin-top:20px;font-size:20px' }, text: p.say.text })];
@@ -326,19 +542,15 @@
             kids.push(el('h2', { text: 'Charts', attr: { style: 'margin-top:32px' } }),
                 el('ul', { cls: 'fold-list' }, ...p.links.map(([t, h]) => el('li', null, link(h, t)))));
         }
-        if (p.watch.length) {
-            kids.push(el('h2', { text: 'Now', attr: { style: 'margin-top:32px' } }),
-                el('p', { cls: 'dim', text: 'This page will show the live rows here.  Until then, a terminal does.' }),
-                ...p.watch.map(cli));
-        }
-        kids.push(el('h2', { text: 'Is it working?', attr: { style: 'margin-top:32px' } }),
+        const below = [];
+        below.push(el('h2', { text: 'Is it working?', attr: { style: 'margin-top:32px' } }),
             el('p', { cls: 'dim', text: checkAge(d).replace('lines', 'facts') }));
         const rows = p.clients.map(c => [c.name,
             c.checks.length ? c.checks.map(k => k.text).join('  ') : 'sigmond has no check for it yet',
             c.held === null ? 'no record' : bytes(c.held),
             c.version || 'unknown']);
-        kids.push(table(['Program', 'Last check', 'Holds', 'Version'], rows));
-        return el('div', null, ...kids);
+        below.push(table(['Program', 'Last check', 'Holds', 'Version'], rows));
+        return [el('div', null, ...kids), el('div', null, ...below)];
     }
 
     async function drawScience() {
@@ -353,8 +565,8 @@
         if (key) {
             const p = d.list.groups.flatMap(g => g.pages).find(q => q.key === key);
             if (p) document.title = `${p.title} - station-web`;
-            $('main').replaceChildren(p ? clientPage(p, d.list)
-                : el('p', { text: 'This station doesn\'t run the program behind this page.' }));
+            if (p) drawClient(p, d.list);
+            else $('main').replaceChildren(el('p', { text: 'This station doesn\'t run the program behind this page.' }));
         } else {
             $('main').replaceChildren(sunPart(d.sun), overview(d.list));
         }

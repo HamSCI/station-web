@@ -64,3 +64,11 @@ pre{margin:14px 0 0;background:#0c0f11;color:#e8edf0;padding:14px;border-radius:
 .framed{display:flex;flex-direction:column;height:100dvh}.framed main{flex:1;max-width:none;width:100%;padding:0;display:flex}.framed iframe{border:0;width:100%;flex:1;background:var(--bg)}
 .framed .top{padding-block:6px 0}
 .fold-list{margin:0;padding:0;list-style:none}.fold-list li{padding:9px 0;border-bottom:1px solid var(--rule)}
+/* live rows on the client pages */
+.watch+.watch{margin-top:32px}.watch>*+*{margin-top:12px}
+.picks{display:flex;flex-wrap:wrap;gap:10px 20px;margin-top:14px}
+.pick{display:flex;align-items:center;gap:8px;color:var(--dim)}.pick select{min-height:44px;font:16px Inter,system-ui,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--ink);border-radius:4px;padding:0 10px}
+.latest{font-size:20px;font-variant-numeric:tabular-nums;white-space:pre-wrap}
+.watch .dim,.watch li{white-space:pre-wrap;font-variant-numeric:tabular-nums}
+.live{max-height:520px;overflow:auto;margin-top:12px}.live th{position:sticky;top:0;background:var(--bg)}
+.live td,.live th{white-space:nowrap;padding-right:20px}.live .num{text-align:right}

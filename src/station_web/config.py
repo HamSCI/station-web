@@ -23,6 +23,8 @@ DEFAULT_DATA_ROOT = Path("/var/lib/timestd")
 DEFAULT_AUTHORITY_PATH = Path("/run/hf-timestd/authority.json")
 DEFAULT_SNAPSHOT_DIR = Path("/run/sigmond/snapshot")
 DEFAULT_SNAPSHOT_REQUEST_DIR = Path("/run/sigmond/snapshot-request")
+DEFAULT_WATCH_DIR = Path("/run/sigmond/watch")
+DEFAULT_WATCH_REQUEST_DIR = Path("/run/sigmond/watch-request")
 #: A docs folder named by sigmond's snapshot counts only under this path.
 DEFAULT_DOCS_ALLOWED_BASE = Path("/opt/git/sigmond")
 DEFAULT_DOCS_ROOTS = [
@@ -126,6 +128,16 @@ class Settings:
     def snapshot_request_dir(self) -> Path:
         return Path((self.raw.get("status", {}) or {}).get(
             "snapshot_request_dir", DEFAULT_SNAPSHOT_REQUEST_DIR))
+
+    # ── sigmond's watch feed: rows out, and a request file in ──
+    @property
+    def watch_dir(self) -> Path:
+        return Path((self.raw.get("watch", {}) or {}).get("dir", DEFAULT_WATCH_DIR))
+
+    @property
+    def watch_request_dir(self) -> Path:
+        return Path((self.raw.get("watch", {}) or {}).get(
+            "request_dir", DEFAULT_WATCH_REQUEST_DIR))
 
     @property
     def fusion_dir(self) -> Path:
