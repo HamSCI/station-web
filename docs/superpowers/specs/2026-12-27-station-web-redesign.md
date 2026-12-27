@@ -1,7 +1,7 @@
 # station-web: six places instead of twelve
 
 > **Audience:** contributor
-> **Status:** draft for review, 2026-12-27.  No code yet.
+> **Status:** decided by Michael, 2026-12-27.  No code yet.
 > **Changes:** the page layout in sigmond's `tasks/plan-station-console.md` (eight areas become
 > five, plus Listen).  Its sign-in, job service and roles stand as decided.
 
@@ -58,7 +58,7 @@ Three rules keep the sentences honest:
 | Place | Question it answers | What it holds |
 |---|---|---|
 | **Station** | Is it working, and if not, what do I do? | Station, Check, Status and System Health, as one page |
-| **Listen** | What can I hear, and from where? | the new listening app; ka9q-web as "full receiver" |
+| **Listen** | What can I hear, and from where? | the new listening app |
 | **Contesting** | Where are the bands open? | the FRC dashboard, unchanged |
 | **Science** | What do our measurements show? | Timing, Propagation, Magnetometer, GRAPE |
 | **Operate** | How do I change something? | clients, radio, diagnosis, system (the console plan) |
@@ -71,7 +71,7 @@ shows Station, Science, Operate and Docs.
 
 One sentence at the top: "Working.  Everything has reported within its usual time," or "Two things
 need attention."  Then each problem, with what it affects and what to do.  Then four short lines:
-receiver, clock, uploads, disk.  Everything else folds away: the client table, the freshness table,
+receiver, clock, uploads, disk.  The link to ka9q-web stays on this page.  Everything else folds away: the client table, the freshness table,
 the registration, the storage ledger and the configuration check.
 
 The console plan already puts the fixing action beside each problem.  That fits here without change.
@@ -116,14 +116,18 @@ local network doesn't see this place at all.
 
 ## One frame
 
-Contesting, Magnetometer, ka9q-web and Listen keep their own code and look.  station-web gives each
-one a page that holds the shared header and, below it, the other program's page in a frame.  None
-of the three existing programs forbids framing, and all of them share the station's address, so
+Contesting, Magnetometer and Listen keep their own code and look.  station-web gives each
+one a page that holds the shared header and, below it, the other program's page in a frame.  Neither
+of the two existing programs forbids framing, and both share the station's address, so
 their live feeds and saved settings should work as before.  Step 1 has to show that they do.
 
 Two costs come with it.  The header takes a strip of the screen, so it shrinks to one line on these
 pages.  And sound stops when the reader moves to another place, because the frame goes away.  An
 "open in its own window" link covers someone who wants to keep listening.
+
+ka9q-web stays separate for now.  It opens on its own, as it does today, and joins neither the menu
+nor the frame.  It can retune the receiver and asks for no sign-in, and that question belongs to
+Michael and Rob.
 
 I considered letting nginx write our header into the other programs' pages.  That would break
 whenever one of them changed its page, so I'd rather not.
@@ -141,7 +145,7 @@ whenever one of them changed its page, so I'd rather not.
 | `test_signal.html` | Science, Propagation, folded section |
 | `grape.html` | Science, GRAPE |
 | `/viewer/gmag-webui/` | Science, Magnetometer |
-| `/viewer/ka9q-web/` | Listen, "full receiver" |
+| `/viewer/ka9q-web/` | unchanged, on its own; linked from Station |
 | `/frc/` | Contesting |
 | `docs.html`, `/commands` | Docs |
 
@@ -177,14 +181,14 @@ for the security trial on AC0G-B4.  None of this goes into v3.103, which is near
   bands are open, and when its data last reached the server.  We ask three people.
 - Every old address leads to its content.
 - Each sentence has a test with good data, old data and no data.
-- FRC's click-to-listen, gmag-webui's live feed and ka9q-web's audio work inside the frame, on the
-  local network and through remote access.
+- FRC's click-to-listen and gmag-webui's live feed work inside the frame, on the local network and
+  through remote access.
 - On a phone, the menu fits and Station's answer shows without scrolling.
 - station-web uses no more memory than today: 110 MB on AC0G-ND on 2026-12-27.
 
-## What I'd like you to decide
+## What Michael decided, 2026-12-27
 
-1. Do six places suit you, with Magnetometer and GRAPE under Science?
-2. May Propagation absorb Ionosphere and Test signal, with the detail folded and nothing deleted yet?
-3. Should visitors reach ka9q-web from Listen, given that it can retune the receiver and asks for no
-   sign-in?  The console plan left that question open for you and Rob.
+1. Six places, with Magnetometer and GRAPE under Science.
+2. Propagation takes in Ionosphere and Test signal.  The detail folds away, and nothing gets deleted
+   yet.
+3. ka9q-web stays separate for now.
