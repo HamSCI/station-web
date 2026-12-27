@@ -2,8 +2,8 @@
 
 > **Audience:** contributor
 > **Status:** direction decided by Michael, 2026-12-27; one step waits for Rob's review.  No code yet.
-> **Changes:** the page layout in sigmond's `tasks/plan-station-console.md` (eight areas become
-> five, plus Listen).  Its sign-in, job service and roles stand as decided.
+> **Goes with:** sigmond's `tasks/plan-station-console.md`, which holds the sign-in, the job service and
+> the list of actions.
 
 ## What we want, and why
 
@@ -65,11 +65,11 @@ Three rules keep the sentences honest:
 | **Listen** | What can I hear, and from where? | the new listening app |
 | **Contesting** | Where are the bands open? | the FRC dashboard, unchanged |
 | **Science** | What do our measurements show? | a page for each client, in four groups |
-| **Operate** | How do I change something? | clients, radio, diagnosis, system (the console plan) |
+| **This machine** | What runs here, and how do I change it? | updates, adding a client, receivers, network, disk, backup, remote access |
 | **Docs** | How does it work? | Documentation and Commands, with one search box |
 
 A place appears only where the station has something to put in it.  A magnetometer-only station
-shows Station, Science, Operate and Docs.
+shows Station, Science, This machine and Docs.
 
 ### Station
 
@@ -133,7 +133,8 @@ same order:
 2. **Now.**  The latest results, as a short table.
 3. **The last 24 hours.**  One chart.
 4. **Where.**  A map, when the client knows positions.
-5. **Is it working?**  Last data, days kept, uploads.  This links to the client's page in Operate.
+5. **Is it working?**  Last data, days kept, uploads.  An operator who has signed in finds the
+   client's buttons here.
 
 Anything special to a client follows below: an ionogram, a budget, a list of aircraft.
 
@@ -199,11 +200,18 @@ So mag-recorder can put the last 24 hours in its summary file as one-minute aver
 and station-web draws them.  The live page stays Dave Witten's and ContinuumLS's
 work, and changes inside it go to them.
 
-### Operate
+### This machine, and the buttons
 
-The console plan's Clients, Radio, Diagnose and System become four tabs here.  Lab joins them
-later.  Everyone may look; changing needs the sign-in the plan describes.  On a public site, the
-local network doesn't see this place at all.
+Everyone sees the same pages.  Signing in makes buttons appear on them, beside the facts they
+concern.  A client's buttons (Restart, Stop, Settings, Uploads, Logs, Remove) stand in part 5 of its own
+page, "Is it working?"  A problem's button stands beside it on Station.
+
+What belongs to no single client goes on one page, This machine: updates, adding a client, each
+radiod and its receiver, network, disk, CPU placement, backup, remote access, who has signed in, and
+the record of changes.  It has no tabs.  Each item folds open.
+
+A visitor who hasn't signed in can read This machine and finds no buttons there.  On a public site the
+local network sees neither the page nor the sign-in.
 
 ## One frame
 
@@ -267,8 +275,8 @@ Each step ships alone.
 
 Digisonde, HF-TEC and later clients bring their own pages when they have data to show.
 
-Listen and Operate arrive on their own schedules and find their places ready.  Operate still waits
-for the security trial on AC0G-B4.  None of this goes into v3.103, which is nearly built.
+Listen and the buttons arrive on their own schedules and find their places ready.  This machine
+starts as a page to read.  None of this goes into v3.103, which is nearly built.
 
 ## How we'll know it works
 
@@ -293,6 +301,9 @@ for the security trial on AC0G-B4.  None of this goes into v3.103, which is near
    they come.  Meteor scatter shares the FT8 page, because its spots and its decoder are the same.
 5. The layout as proposed here: the four groups and their names, the five-part page, and a summary
    file from each client.
+
+6. One set of pages for everyone; signing in adds the buttons.  Operate becomes one page, This
+   machine.
 
 ## Still open
 
