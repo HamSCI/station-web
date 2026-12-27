@@ -161,11 +161,9 @@
         return fold('disk', 'Disk', `fullest at ${worst.toFixed(0)} %`,
             table(['Store', 'Used', 'Size'], st.stores.map(s =>
                 [s.name, `${(Number(s.used_pct) || 0).toFixed(0)} %`, bytes(s.capacity)])),
-            table(['Program', 'Holds', 'Days', 'Writes a day'], st.clients
+            table(['Program', 'Holds', 'Writes a day'], st.clients
                 .filter(c => Number(c.held) > 0).sort((a, b) => b.held - a.held)
-                .map(c => [c.client, bytes(c.held),
-                           c.days_held === null ? 'unknown' : Number(c.days_held).toFixed(1),
-                           bytes(c.rate_bytes_per_day)])),
+                .map(c => [c.client, bytes(c.held), bytes(c.rate_bytes_per_day)])),
             cli('smd storage status'));
     }
 
@@ -230,7 +228,7 @@
 
     /** X-rays over the last hours, on the A-B-C-M-X scale (each a factor of ten). */
     function xrayChart(points) {
-        const W = 640, H = 220, L = 34, R = 8, T = 10, B = 24;
+        const W = 400, H = 190, L = 24, R = 6, T = 18, B = 24;
         const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img',
                                'aria-label': 'X-rays from the Sun, by class' });
         const t0 = points[0][0], t1 = points[points.length - 1][0];
@@ -239,10 +237,10 @@
         ['A', 'B', 'C', 'M', 'X'].forEach((c, i) => {
             const at = y(Math.pow(10, -8 + i));
             s.append(svg('line', { x1: L, x2: W - R, y1: at, y2: at, stroke: 'var(--rule)' }),
-                     svg('text', { x: 4, y: at - 6 }, c));
+                     svg('text', { x: 4, y: at - 5 }, c));
         });
-        for (let t = Math.ceil(t0 / 3600) * 3600; t <= t1; t += 3600) {
-            if (x(t) < W - 30) s.append(svg('text', { x: x(t), y: H - 6 }, hhmm(t)));
+        for (let t = Math.ceil(t0 / 7200) * 7200; t <= t1; t += 7200) {
+            if (x(t) < W - 36) s.append(svg('text', { x: x(t), y: H - 6 }, hhmm(t)));
         }
         // A gap longer than 15 minutes stays a gap.
         let path = '';
@@ -257,7 +255,7 @@
 
     /** Kp, one bar for each three hours. */
     function kpChart(bars) {
-        const W = 640, H = 220, L = 34, R = 8, T = 10, B = 24;
+        const W = 400, H = 190, L = 24, R = 6, T = 18, B = 24;
         const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Kp for each three hours' });
         const y = v => T + (1 - Math.min(9, Math.max(0, v)) / 9) * (H - T - B);
         [[0, '0'], [5, '5'], [9, '9']].forEach(([v, text]) => s.append(
@@ -270,7 +268,7 @@
                 height: Math.max(1, H - B - y(v)), fill: storm ? 'var(--red)' : 'var(--blue)' });
             r.append(svg('title', {}, `${hhmm(t)} UTC: Kp ${v.toFixed(1)}`));
             s.append(r, svg('text', { x: x + (w - 6) / 2, y: y(v) - 5, 'text-anchor': 'middle' }, v.toFixed(1)));
-            if (w > 60 || i % 2 === 0) s.append(svg('text', { x, y: H - 6 }, hhmm(t)));
+            if (i % 2 === 0) s.append(svg('text', { x, y: H - 6 }, hhmm(t)));
         });
         return s;
     }
@@ -300,8 +298,8 @@
         if (sun.kp.length) {
             charts.push(el('div', { cls: 'panel' }, el('h3', { text: 'Kp, last 24 hours (UTC)' }), kpChart(sun.kp)));
         }
-        if (charts.length) box.append(el('div', { cls: 'two', attr: { style: 'margin-top:24px' } }, ...charts));
-        if (sun.source) box.append(el('p', { cls: 'note', text: `Source: ${sun.source}.` }));
+        if (charts.length) box.append(el('div', { cls: 'charts' }, ...charts));
+        if (sun.source) box.append(el('p', { cls: 'note', attr: { style: 'margin-top:10px' }, text: `Source: ${sun.source}.` }));
         return box;
     }
 
@@ -337,7 +335,7 @@
             el('p', { cls: 'dim', text: checkAge(d).replace('lines', 'facts') }));
         const rows = p.clients.map(c => [c.name,
             c.checks.length ? c.checks.map(k => k.text).join('  ') : 'sigmond has no check for it yet',
-            c.days_held === null ? 'no record' : `${Number(c.days_held).toFixed(1)} days, ${bytes(c.held)}`,
+            c.held === null ? 'no record' : bytes(c.held),
             c.version || 'unknown']);
         kids.push(table(['Program', 'Last check', 'Holds', 'Version'], rows));
         return el('div', null, ...kids);

@@ -169,7 +169,7 @@ def from_dashboard(d: Dict[str, Any], now: float) -> Dict[str, Any]:
     bz = _num(imf.get("bz"))
     if bz is not None:
         way = "south, which couples to our own field" if bz < 0 else "north" if bz > 0 else "neither way"
-        readings.append(_reading("Its field, Bz", f"{bz:+.0f} nT", f"points {way}",
+        readings.append(_reading("Solar wind field", f"{bz:+.0f} nT", f"Bz, points {way}",
                                  _age(imf, now), LIMIT["imf"]))
     p10 = _num(pro.get("p10"))
     if p10 is not None:

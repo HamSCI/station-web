@@ -65,7 +65,9 @@ def _cap(text: Any) -> str:
 
 
 def _held(client: str, summary: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """The client's largest holding on disk, from the storage ledger."""
+    """The client's largest holding on disk, from the storage ledger.  Its
+    ``days_held`` divides that size by the present writing rate, so it says
+    nothing about how old the data is, and no page shows it."""
     rows = [c for c in (summary.get("storage") or {}).get("clients") or []
             if c.get("client") == client and c.get("held")]
     return max(rows, key=lambda c: c["held"], default=None)
@@ -84,7 +86,6 @@ def _client(name: str, page: str, summary: Dict[str, Any], lines: List[dict]) ->
             "instances": inst.get("rows"),
             "checks": [{"mark": ln.get("mark"), "label": ln.get("label"),
                         "text": _cap(ln.get("text")), "id": ln.get("id")} for ln in own],
-            "days_held": held.get("days_held") if held else None,
             "held": held.get("held") if held else None,
             "stopped_by_storage": bool(held and held.get("stopped_by_storage"))}
 
