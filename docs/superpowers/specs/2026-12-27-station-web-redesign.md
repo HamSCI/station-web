@@ -1,7 +1,7 @@
 # station-web: six places instead of twelve
 
 > **Audience:** contributor
-> **Status:** decided by Michael, 2026-12-27.  No code yet.
+> **Status:** direction decided by Michael, 2026-12-27; two questions open at the end.  No code yet.
 > **Changes:** the page layout in sigmond's `tasks/plan-station-console.md` (eight areas become
 > five, plus Listen).  Its sign-in, job service and roles stand as decided.
 
@@ -30,6 +30,10 @@ apart from the ones on Propagation and Ionosphere.
 
 **Other programs' pages leave the frame.**  Contesting, Magnetometer and ka9q-web open without
 station-web's menu, so the reader needs the Back button to return.
+
+**The science pages come from one client.**  station-web grew out of hf-timestd, so its pages show
+time stations and timing.  WSPR, FT8, meteor scatter, chirps and aircraft signals fill the station's
+store every minute, and station-web shows none of them.
 
 **Some code serves no page.**  No page in station-web calls the five `/api/correlations` addresses.
 
@@ -60,7 +64,7 @@ Three rules keep the sentences honest:
 | **Station** | Is it working, and if not, what do I do? | Station, Check, Status and System Health, as one page |
 | **Listen** | What can I hear, and from where? | the new listening app |
 | **Contesting** | Where are the bands open? | the FRC dashboard, unchanged |
-| **Science** | What do our measurements show? | Timing, Propagation, Magnetometer, GRAPE |
+| **Science** | What do our measurements show? | a page for each client, in four groups |
 | **Operate** | How do I change something? | clients, radio, diagnosis, system (the console plan) |
 | **Docs** | How does it work? | Documentation and Commands, with one search box |
 
@@ -84,18 +88,101 @@ service, as the FRC dashboard does.  station-web only frames it.
 
 ### Science
 
-Four pages behind one row of tabs.
+Science gives every client a page.  A front page lists them, each with its one sentence, and beside
+it stands a list in four groups.  A station lists only what it runs.
 
-- **Timing** opens with the clock the station trusts and how far off it could be.  The registration
-  chart and the budget stay in view.  The other sections fold under "How we know."
-- **Propagation** takes in Ionosphere and the test signal.  The reader picks a time window once, at the top, and
-  every chart follows it.  In view: signal over the day, Doppler, highest usable frequency, and the
-  path map.  Folded: phase, TEC, time of flight, and the test-signal analysis.
-- **Magnetometer** shows the last 24 hours, then links to the live page.  See below.
-- **GRAPE** opens with whether yesterday's data reached the server.
+| Group | Page | Fed by | What it answers |
+|---|---|---|---|
+| **Time** | Timing | hf-timestd | Which clock do we trust, and how far off could it be? |
+| | WWV/H | hf-timestd, hamsci-physics | How do WWV, WWVH, BPM and WWVB arrive here? |
+| **Spots** | WSPR | wspr-recorder | Which beacons do we hear, and how strong? |
+| | FT8 and FT4 | psk-recorder | Who do we hear, and from where? |
+| | Meteor scatter | meteor-scatter | How many meteor pings, and when? |
+| **Soundings** | Chirps | chirp-recorder | Which CODAR transmitters do we hear, and by what paths? |
+| | HFDL | hfdl-recorder | Which aircraft ground stations do we hear, and with what delay? |
+| | Digisonde | digisonde-recorder | What did each sounder's sweep show? |
+| | HF-TEC | hf-tec | How many electrons lie along each beacon's path? |
+| **Sky and field** | GNSS VTEC | hamsci-physics | How many electrons stand overhead? |
+| | Magnetometer | mag-recorder | What did the magnetic field do today? |
+| | GRAPE | hamsci-physics | Did yesterday's Doppler data arrive? |
 
-I would fold the test-signal charts before I would delete any.  When we have a month of counts, we can
-ask which ones someone uses.
+A row of tabs can't hold twelve names on a phone.  A grouped list can, and it takes a thirteenth
+without a new layout.
+
+**Timing** keeps the registration chart and the budget in view, and folds its other sections under
+"How we know."
+
+**WWV/H** gathers what now lies across Propagation, Ionosphere and Test signal: signal over the day,
+modes and highest usable frequency, Doppler and phase, the path map, time of flight, and the
+test-signal analysis.  The first four stay in view.  The rest folds, and nothing gets deleted yet.
+
+TEC moves to GNSS VTEC.  Space weather moves to the front page of Science, because it helps every
+page.
+
+### One shape for every client
+
+A reader who has learned one page should know them all.  Each page holds the same five parts, in the
+same order:
+
+1. **The sentence.**  "237 stations heard in the last hour, most from Europe on 20 meters."
+2. **Now.**  The latest results, as a short table.
+3. **The last 24 hours.**  One chart.
+4. **Where.**  A map, when the client knows positions.
+5. **Is it working?**  Last data, days kept, uploads.  This links to the client's page in Operate.
+
+Anything special to a client follows below: an ionogram, a budget, a list of aircraft.
+
+### How a new client gets its page
+
+A new client should bring its page along, with no change to station-web.  The console plan has each
+client declare its pages in `deploy.toml`.  Here is what stands behind that declaration.
+
+**The client writes a small summary file, and station-web draws it.**  Once a minute the client
+writes a file of at most about 200 KB: the facts for the sentence, the recent rows, one day of chart
+points, and the positions.  station-web knows how to draw a few standard things: a line, a set of
+points on a map, a time-and-frequency grid, a table.
+
+```toml
+[[web.panels]]
+name = "HFDL"
+area = "science"
+group = "soundings"
+kind = "summary"          # station-web draws it
+path = "/var/lib/hfdl-recorder/web/summary.json"
+```
+
+Why not let station-web read the clients' data itself?  On AC0G-ND the shared store holds 1.3 GB,
+and FT8 alone adds more than 20,000 rows an hour.  A page that searched it for every visitor would
+slow the station.  And station-web would need new code each time a client changed its rows.  The
+client already holds the last day's results as it makes them.
+
+A client that wants its own page and its own server can still have one, in the shared frame, as the
+FRC dashboard does (`kind = "socket"`).
+
+**A client that declares nothing still gets a page.**  sigmond already knows its state, its version,
+its last data and its uploads.  station-web shows part 5 alone and says that the client offers no
+summary yet.
+
+This adds a section to the client contract, which Rob should review.
+
+### Where each client stands today
+
+I looked at AC0G-ND on 2026-12-27.
+
+| Client | What it has to show |
+|---|---|
+| wspr-recorder, psk-recorder | thousands of rows an hour, with callsigns, grids and strengths |
+| hfdl-recorder | timed signals from ground stations, 233 in about four hours |
+| chirp-recorder | arrival rows for each transmitter, and daily phase files |
+| mag-recorder | one reading a second since October 7 |
+| hamsci-physics | GRAPE and VTEC, which have pages now |
+| meteor-scatter | recordings and pings.  No spots stood among the latest 150,000 rows, about six hours |
+| hf-tec | nothing on this station yet; its beacons transmit from Alaska |
+| digisonde-recorder | a capture tool and a decoder; the running client comes later |
+| superdarn-sounder | nothing on this station yet; it stays optional |
+
+So the first six can have full pages.  HF-TEC and Digisonde get theirs when they have data, and
+until then their pages say so.
 
 ### Magnetometer
 
@@ -103,9 +190,8 @@ gmag-webui shows live readings, and it starts empty each time it opens.  The sta
 more: mag-recorder writes one reading a second to a file for each day.  AC0G-ND holds every day
 since October 7, at about 9.5 MB a day, and other programs may read the files.
 
-So station-web can draw the last 24 hours itself, from one-minute averages.  Each day has 1,440
-of them.  It would average once, keep the result, and add to it, because reading 9.5 MB for every
-visitor would waste the station's processor.  The live page stays Dave Witten's and ContinuumLS's
+So mag-recorder can put the last 24 hours in its summary file as one-minute averages, 1,440 points,
+and station-web draws them.  The live page stays Dave Witten's and ContinuumLS's
 work, and changes inside it go to them.
 
 ### Operate
@@ -140,9 +226,9 @@ whenever one of them changed its page, so I'd rather not.
 | `/check` | Station, folded section |
 | `index.html` Status, `health.html` | Station, folded sections |
 | `metrology.html`, `chrony.html` | Science, Timing |
-| `propagation.html`, `station.html`, `ionogram.html` | Science, Propagation |
-| `ionosphere.html`, `phase.html`, `dtec.html` | Science, Propagation |
-| `test_signal.html` | Science, Propagation, folded section |
+| `propagation.html`, `station.html`, `ionogram.html` | Science, WWV/H |
+| `ionosphere.html`, `phase.html`, `dtec.html` | Science, WWV/H (TEC goes to GNSS VTEC) |
+| `test_signal.html` | Science, WWV/H, folded section |
 | `grape.html` | Science, GRAPE |
 | `/viewer/gmag-webui/` | Science, Magnetometer |
 | `/viewer/ka9q-web/` | unchanged, on its own; linked from Station |
@@ -166,11 +252,15 @@ Each step ships alone.
 1. **The menu, the frame and a count.**  Six places, today's pages inside them, old addresses
    redirected.  nginx's log, kept on the station, gives a count of page openings and no names.
 2. **Station as one page.**
-3. **Science:** the shared time window, Propagation with Ionosphere folded in, then the sentences.
-4. **Magnetometer, last 24 hours.**
-5. **Docs with one search.**
-6. **Remove what nothing uses,** beginning with `/api/correlations`, after we check that no other
+3. **Science's front page and list,** with a basic page for every client from what sigmond knows.
+4. **Timing and WWV/H,** gathered from today's pages.
+5. **The summary file.**  The contract section first, then FT8 and FT4, then WSPR.  Those two prove it.
+6. **Magnetometer, HFDL, Chirps and Meteor scatter.**
+7. **Docs with one search.**
+8. **Remove what nothing uses,** beginning with `/api/correlations`, after we check that no other
    program calls it.
+
+Digisonde, HF-TEC and later clients bring their own pages when they have data to show.
 
 Listen and Operate arrive on their own schedules and find their places ready.  Operate still waits
 for the security trial on AC0G-B4.  None of this goes into v3.103, which is nearly built.
@@ -179,6 +269,8 @@ for the security trial on AC0G-B4.  None of this goes into v3.103, which is near
 
 - Someone new to the station can say, in under a minute and without help, whether it works, which
   bands are open, and when its data last reached the server.  We ask three people.
+- A made-up client with a declaration and a summary file gets a page, with no change to station-web.
+- A summary file that is missing, old or broken leaves a page that says so.
 - Every old address leads to its content.
 - Each sentence has a test with good data, old data and no data.
 - FRC's click-to-listen and gmag-webui's live feed work inside the frame, on the local network and
@@ -189,6 +281,13 @@ for the security trial on AC0G-B4.  None of this goes into v3.103, which is near
 ## What Michael decided, 2026-12-27
 
 1. Six places, with Magnetometer and GRAPE under Science.
-2. Propagation takes in Ionosphere and Test signal.  The detail folds away, and nothing gets deleted
-   yet.
+2. The time-station pages gather under Timing and WWV/H.  This replaces his earlier choice the same
+   day, one Propagation page.  The detail folds away, and nothing gets deleted yet.
 3. ka9q-web stays separate for now.
+4. Every client gets a page: WSPR, FT8, meteor scatter, Digisonde, chirps, HF-TEC, HFDL, GNSS VTEC,
+   and new ones as they come.
+
+## Still open
+
+- Whether each client writes a summary file, as proposed here (Michael, then Rob for the contract).
+- The four groups and their names.
