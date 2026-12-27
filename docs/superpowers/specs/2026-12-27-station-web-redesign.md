@@ -121,6 +121,13 @@ flux for its own models, and a station without the dashboard shows those two alo
 shows its age, and an old one says so.  The dashboard fetches only 6 hours of X-rays, so a
 24-hour chart needs a small change there, which goes to Nathaniel.
 
+**The event response already watches GOES.**  Every hour wd30 reads NOAA's list of flares.  When a flare
+of class M1 or stronger strikes a sunlit path, wd30 orders the enrolled stations to save their
+recordings around it.  The front page should show that beside the flare: "M2.3 at 14:30 UTC.  This
+station saved its recordings from 13:50 to 16:20."  The station learns this from the orders it
+receives.  The list names each flare and its times, not the X-ray level through the day, so the
+chart still needs the dashboard's readings.
+
 We write "GOES" and no satellite number.  NOAA changes which satellite it uses; on 2026-12-27 GOES-18
 supplied the X-rays.
 
