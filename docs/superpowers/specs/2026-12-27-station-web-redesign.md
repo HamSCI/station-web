@@ -175,7 +175,7 @@ A reader who has learned one page should know them all.  Each page holds the sam
 same order:
 
 1. **The sentence.**  "237 stations heard in the last hour, most from Europe on 20 meters."
-2. **Now.**  The latest results, as a short table.
+2. **Now.**  The client's activity as it happens, drawn from `smd watch`.  See "Now" below.
 3. **The last 24 hours.**  One chart.
 4. **Where.**  A map, when the client knows positions.
 5. **Is it working?**  Last data, days kept, uploads.  An operator who has signed in finds the
@@ -183,14 +183,68 @@ same order:
 
 Anything special to a client follows below: an ionogram, a budget, a list of aircraft.
 
+### Now: what `smd watch` shows, on the page
+
+sigmond can already show each client at work.  `smd watch psk` prints one row for every 15 seconds,
+with a count for each band.  `smd watch wspr` does the same every two minutes.  The page draws those
+same rows as a table, and its controls are the command's own options:
+
+| On the page | In the command |
+|---|---|
+| Band: 20 m | `--band 20m` |
+| Show: the first 5 | `5` |
+| Show: everything | `-v` |
+| Receiver, where a station has more than one | `--receiver AC0G-B4` |
+
+A client offers only the options its command has.  `wspr` and `psk` take a band; the others don't.
+
+| Page | Command |
+|---|---|
+| WSPR | `smd watch wspr` |
+| FT8 and FT4; MSK144 | `smd watch psk`; `smd watch meteor` |
+| Chirps, HFDL, HF-TEC, Magnetometer | `smd watch chirp`, `hfdl`, `hf-tec`, `mag` |
+| SuperDARN, where a station runs it | `smd watch superdarn` |
+| Timing | `smd timing`, `smd watch gpsdo` |
+| Station, uploads | `smd watch uploads` |
+| This machine, receivers | `smd watch radiod` |
+
+Digisonde, WWV/H, GNSS VTEC and GRAPE have no watch command, so their pages show a short table instead.
+
+**A new client gets this without a change to station-web.**  Each client already names its watch
+command in `deploy.toml`, under `[client_features.watch]`, and says which options it takes.  The text
+interface builds its Activity screen from that declaration, and the page can do the same.
+
+**What has to change in sigmond:** `smd watch` prints colored text for people.  The page needs the
+same rows as data, so each command gains `--json`: one line for each row.  The text and the data
+must come from the same code, or they will drift apart.
+
+**One run serves every reader.**  The station starts a watch when the first reader opens the page,
+shares it with the rest, and stops it a minute after the last one leaves.  A station with no readers
+does no extra work.
+
+One command fails today.  On AC0G-ND `smd watch chirp` looks for its data in `physics`, and
+chirp-recorder now writes to `rows`.  That needs a fix before the Chirps page can use it.
+
+### The command beside the page
+
+Each display and each button shows the command that does the same thing.  Pick 20 meters and the
+first 5, and the line reads `smd watch psk --band 20m 5`.  A reader learns the terminal by using the
+page, and someone asking for help can say exactly what they saw.
+
+Two rules keep the line honest:
+
+1. The page builds the line from the same values it runs, so the two can't differ.
+2. A test runs every command we show through sigmond's own reader of commands, and fails on one that
+   doesn't exist.
+
 ### How a new client gets its page
 
 A new client should bring its page along, with no change to station-web.  The console plan has each
 client declare its pages in `deploy.toml`.  Here is what stands behind that declaration.
 
 **The client writes a small summary file, and station-web draws it.**  Once a minute the client
-writes a file of at most about 200 KB: the facts for the sentence, the recent rows, one day of chart
-points, and the positions.  station-web knows how to draw a few standard things: a line, a set of
+writes a file of at most about 200 KB: the facts for the sentence, one day of chart points, and the
+positions.  The recent rows come from `smd watch`, so the file leaves them out.  station-web knows how to draw a few standard things: a line, a set of
 points on a map, a time-and-frequency grid, a table.
 
 ```toml
@@ -312,10 +366,12 @@ Each step ships alone.
 2. **Station as one page.**
 3. **Science's front page and list,** with a basic page for every client from what sigmond knows.
 4. **Timing and WWV/H,** gathered from today's pages.
-5. **The summary file.**  The contract section first, then FT8 and FT4, then WSPR.  Those two prove it.
-6. **Magnetometer, HFDL and Chirps,** and MSK144 on the FT8 and FT4 page.
-7. **Docs with one search.**
-8. **Remove what nothing uses,** beginning with `/api/correlations`, after we check that no other
+5. **Activity.**  `--json` for `smd watch psk` and `wspr` first, then the rest, and the "Now" part of
+   each page.
+6. **The summary file.**  The contract section first, then FT8 and FT4, then WSPR.  Those two prove it.
+7. **Magnetometer, HFDL and Chirps,** and MSK144 on the FT8 and FT4 page.
+8. **Docs with one search.**
+9. **Remove what nothing uses,** beginning with `/api/correlations`, after we check that no other
    program calls it.
 
 Digisonde, HF-TEC and later clients bring their own pages when they have data to show.
@@ -329,6 +385,8 @@ starts as a page to read.  None of this goes into v3.103, which is nearly built.
   bands are open, and when its data last reached the server.  We ask three people.
 - A made-up client with a declaration and a summary file gets a page, with no change to station-web.
 - A summary file that is missing, old or broken leaves a page that says so.
+- The page and the terminal show the same rows for the same command, side by side on one station.
+- Every command a page shows exists in that station's release.
 - Every old address leads to its content.
 - Each sentence has a test with good data, old data and no data.
 - FRC's click-to-listen and gmag-webui's live feed work inside the frame, on the local network and
@@ -351,8 +409,10 @@ starts as a page to read.  None of this goes into v3.103, which is nearly built.
    machine.
 7. Science opens with the Sun and the magnetic field.  "20 meters is open to Europe" belongs to
    Listen.  Much of today's timing content moves to the new pages.
+8. `smd watch` and its options form the basis for showing a client's activity.  Pages show the
+   matching command.
 
 ## Still open
 
 - The summary file adds a section to the client contract.  Rob reviews that section before any
-  client writes one (step 5).  Steps 1 to 4 don't wait for it.
+  client writes one (step 6).  Steps 1 to 5 don't wait for it.
