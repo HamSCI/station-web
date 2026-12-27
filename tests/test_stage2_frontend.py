@@ -165,25 +165,12 @@ def test_nav_present_once_and_rendered_by_common_js(page):
     assert 'class="nav-link' not in text, f"{page} hard-codes nav links"
 
 
-def test_nav_items_point_at_shipped_pages():
-    text = COMMON.read_text()
-    hrefs = []
-    for const in ("NAV_ITEMS", "SCIENCE_NAV_ITEMS"):
-        m = re.search(rf"const {const} = \[(.*?)\];", text, re.S)
-        hrefs += re.findall(r"href:\s*'([^']+)'", m.group(1))
-    assert hrefs[:2] == ["/", "/check"]
-    for h in hrefs[2:]:
-        assert (STATIC / h.removeprefix("/static/")).exists(), h
-
-
 @needs_node
 def test_nav_marks_the_current_page():
-    out = _run("[siteNavHTML('/static/chrony.html'), siteNavHTML('/static/health.html'),"
-               " siteNavHTML('/')]")
-    chrony, health, root = out
-    # chrony.html folded into Timing; its old URL lights up Timing
-    assert re.search(r'href="/static/metrology.html"[^>]*aria-current="page"', chrony)
-    assert re.search(r'href="/static/index.html"[^>]*aria-current="page"', health)   # Health sits under Status
+    chrony, health, root = _run("[siteNavHTML('/static/chrony.html'), "
+                                "siteNavHTML('/static/health.html'), siteNavHTML('/')]")
+    assert re.search(r'href="/science"[^>]*aria-current="page"', chrony)
+    assert re.search(r'href="/"[^>]*aria-current="page"', health)
     assert re.search(r'href="/"[^>]*aria-current="page"', root)
     assert chrony.count('aria-current') == 1
 

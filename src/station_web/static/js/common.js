@@ -521,47 +521,28 @@ function statusBadge(kind, text) {
 // shows data.  ``also`` lists other paths that light up the same entry.
 // ════════════════════════════════════════════════════════════════════
 const NAV_ITEMS = [
-    { href: '/', label: 'Station', also: ['/index.html', '/static/home.html'] },
-    { href: '/check', label: 'Check', also: ['/static/check.html'] },
-];
-
-/** The science pages.  A station without the science extra has none of them,
- *  so renderSiteNav adds these only after /api/features says ``science``. */
-const SCIENCE_NAV_ITEMS = [
-    { href: '/static/index.html', label: 'Status', also: ['/static/health.html'] },
-    { href: '/static/metrology.html', label: 'Timing', also: ['/static/chrony.html'] },
-    { href: '/static/propagation.html', label: 'Propagation',
-      also: ['/static/station.html', '/static/ionogram.html'] },
-    { href: '/static/ionosphere.html', label: 'Ionosphere',
-      also: ['/static/phase.html', '/static/dtec.html', '/phase'] },
-    { href: '/static/test_signal.html', label: 'Test signal' },
-    { href: '/static/grape.html', label: 'GRAPE', also: ['/grape'] },
-];
-
-/** The magnetometer page (gmag-webui), through station-web's own viewer proxy.
- *  renderSiteNav adds it only where /api/features says ``magnetometer``. */
-const MAG_NAV_ITEMS = [
-    { href: '/viewer/gmag-webui/', label: 'Magnetometer' },
-];
-
-/** Entries that close the bar on every station, after the science pages
- *  when this station serves them (Michael, 2026-10-29: Documentation and
- *  Commands belong in the bar, not as small links at the bottom). */
-const TRAILING_NAV_ITEMS = [
-    // The FRC contesting dashboard, which nginx serves at /frc/ beside
-    // station-web (Michael, 2026-12-24: "Always show the link").
-    { href: '/frc/', label: 'Contesting' },
-    { href: '/static/docs.html', label: 'Documentation' },
-    { href: '/commands', label: 'Commands', also: ['/static/commands.html'] },
+    { href: '/', label: 'Station',
+      also: ['/index.html', '/check', '/static/home.html', '/static/check.html',
+             '/static/index.html', '/static/health.html', '/static/station_page.html'] },
+    // The FRC contesting dashboard, in station-web's frame (Michael,
+    // 2026-12-24: "Always show the link").
+    { href: '/contesting', label: 'Contesting', also: ['/frc/', '/static/frame.html'] },
+    // Each client's page stands under Science, and so do the older pages
+    // until the new ones take their charts in.
+    { href: '/science', label: 'Science', under: '/science/',
+      also: ['/static/science.html', '/static/metrology.html', '/static/chrony.html',
+             '/static/propagation.html', '/static/station.html', '/static/ionogram.html',
+             '/static/ionosphere.html', '/static/phase.html', '/static/dtec.html', '/phase',
+             '/static/test_signal.html', '/static/grape.html', '/grape'] },
+    { href: '/static/docs.html', label: 'Docs', also: ['/commands', '/static/commands.html'] },
 ];
 
 /** The nav links as HTML, the entry for ``pathname`` marked current. */
-function siteNavHTML(pathname, withScience = true, withMag = false) {
+function siteNavHTML(pathname) {
     const path = pathname || '/';
-    const items = (withScience ? NAV_ITEMS.concat(SCIENCE_NAV_ITEMS) : NAV_ITEMS)
-        .concat(withMag ? MAG_NAV_ITEMS : [], TRAILING_NAV_ITEMS);
-    return items.map(item => {
-        const current = item.href === path || (item.also || []).includes(path);
+    return NAV_ITEMS.map(item => {
+        const current = item.href === path || (item.also || []).includes(path) ||
+                        (item.under && path.startsWith(item.under));
         return `<a href="${escapeHtml(item.href)}" class="nav-link${current ? ' active' : ''}"` +
                `${current ? ' aria-current="page"' : ''}>${escapeHtml(item.label)}</a>`;
     }).join('');
@@ -572,17 +553,7 @@ function renderSiteNav() {
     const nav = document.querySelector('nav[data-site-nav]');
     if (!nav) return;
     nav.id = nav.id || 'site-nav';
-    nav.innerHTML = siteNavHTML(window.location.pathname, false);
-    // The science pages join once this station says it serves them.  A failed
-    // call leaves the core pages: no link to a page that may not exist.
-    if (typeof fetch === 'function') {
-        fetch('/api/features').then(r => (r.ok ? r.json() : null)).then(f => {
-            if (f && (f.science === true || f.magnetometer === true)) {
-                nav.innerHTML = siteNavHTML(window.location.pathname,
-                                            f.science === true, f.magnetometer === true);
-            }
-        }).catch(() => {});
-    }
+    nav.innerHTML = siteNavHTML(window.location.pathname);
     const header = nav.closest('.header') || nav.parentElement;
     if (header && !header.querySelector('.nav-toggle')) {
         const btn = document.createElement('button');
@@ -838,9 +809,6 @@ window.withAlpha = withAlpha;
 window.statusKind = statusKind;
 window.statusBadge = statusBadge;
 window.NAV_ITEMS = NAV_ITEMS;
-window.SCIENCE_NAV_ITEMS = SCIENCE_NAV_ITEMS;
-window.MAG_NAV_ITEMS = MAG_NAV_ITEMS;
-window.TRAILING_NAV_ITEMS = TRAILING_NAV_ITEMS;
 window.siteNavHTML = siteNavHTML;
 window.renderSiteNav = renderSiteNav;
 window.retiredStationTarget = retiredStationTarget;

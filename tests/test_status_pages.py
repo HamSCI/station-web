@@ -10,7 +10,7 @@ COMMON = (STATIC / "js" / "common.js").read_text()
 def test_root_serves_the_station_page(client):
     r = client.get("/")
     assert r.status_code == 200
-    assert r.text == (STATIC / "home.html").read_text()
+    assert r.text == (STATIC / "station_page.html").read_text()
 
 
 def test_check_serves_the_check_page(client):
@@ -32,17 +32,10 @@ def test_check_page_has_the_check_now_button():
     assert re.search(r"<button[^>]*id=\"check-now\"[^>]*>\s*Check now", text)
 
 
-def test_nav_lists_station_and_check_first():
-    m = re.search(r"const NAV_ITEMS = \[(.*?)\];", COMMON, re.S)
+def test_nav_opens_with_station():
+    m = re.search(r"const NAV_ITEMS = \[(.*?)\n\];", COMMON, re.S)
     items = re.findall(r"href:\s*'([^']+)',\s*label:\s*'([^']+)'", m.group(1))
-    assert items[:2] == [("/", "Station"), ("/check", "Check")]
-
-
-def test_science_nav_items_wait_for_the_features_call():
-    assert "/api/features" in COMMON
-    assert "SCIENCE_NAV_ITEMS" in COMMON
-    m = re.search(r"const NAV_ITEMS = \[(.*?)\];", COMMON, re.S)
-    assert "Timing" not in m.group(1)
+    assert items[0] == ("/", "Station")
 
 
 def test_pages_render_server_strings_without_innerhtml():

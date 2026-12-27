@@ -18,6 +18,7 @@ import tomllib
 logger = logging.getLogger(__name__)
 
 DEFAULT_CONFIG_PATH = Path("/etc/station-web/config.toml")
+DEFAULT_DASHBOARD_URL = "http://127.0.0.1:8000/frc"
 DEFAULT_DATA_ROOT = Path("/var/lib/timestd")
 DEFAULT_AUTHORITY_PATH = Path("/run/hf-timestd/authority.json")
 DEFAULT_SNAPSHOT_DIR = Path("/run/sigmond/snapshot")
@@ -144,6 +145,18 @@ class Settings:
     @property
     def web_port(self) -> int:
         return int((self.raw.get("web", {}) or {}).get("port", 8000))
+
+    # ── the FRC contesting dashboard, which nginx serves at /frc/ ──
+    @property
+    def dashboard_url(self) -> str:
+        """Where station-web itself reads the dashboard: loopback only."""
+        return str((self.raw.get("pages", {}) or {}).get("dashboard_url",
+                                                          DEFAULT_DASHBOARD_URL))
+
+    @property
+    def contesting_url(self) -> str:
+        """Where the reader's browser finds the dashboard."""
+        return str((self.raw.get("pages", {}) or {}).get("contesting_url", "/frc/"))
 
     @property
     def docs_roots(self) -> list[dict[str, Any]]:
