@@ -138,7 +138,8 @@ def test_science_router_without_numpy_is_skipped(settings, monkeypatch):
 
 
 def test_full_app_reports_science(client):
-    assert client.get("/api/features").json() == {"science": True, "skipped": []}
+    assert client.get("/api/features").json() == {
+        "science": True, "skipped": [], "magnetometer": False}
     assert any(p.startswith("/api/stations") for p in _paths(client))
 
 
