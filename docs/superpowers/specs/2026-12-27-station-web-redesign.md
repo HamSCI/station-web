@@ -186,8 +186,8 @@ I looked at AC0G-ND on 2026-12-27.
 | digisonde-recorder | a capture tool and a decoder; the running client comes later |
 | superdarn-sounder | nothing on this station yet; it stays optional |
 
-So the first six rows can have full pages.  meteor-scatter's spots join FT8 and FT4.  HF-TEC and Digisonde get theirs when they have data, and
-until then their pages say so.
+So the first six rows can have full pages, with meteor-scatter's spots beside FT8 and FT4.  HF-TEC
+and Digisonde get theirs when they have data, and until then their pages say so.
 
 ### Magnetometer
 
