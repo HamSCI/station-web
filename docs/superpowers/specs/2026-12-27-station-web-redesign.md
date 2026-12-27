@@ -78,6 +78,11 @@ need attention."  Then each problem, with what it affects and what to do.  Then 
 receiver, clock, uploads, disk.  The link to ka9q-web stays on this page.  Everything else folds away: the client table, the freshness table,
 the registration, the storage ledger and the configuration check.
 
+The sentence must be fresh when the page opens.  Today the client table, the release comparison and
+the check get refreshed only when somebody opens the page.  On 2026-12-27 a first visit to AC0G-ND showed
+data three days old, and the new data took 26 seconds to come.  So the station should refresh the few
+facts behind the sentence on a schedule.  We measure what that costs before we choose how often.
+
 The console plan already puts the fixing action beside each problem.  That fits here without change.
 
 ### Listen
