@@ -14,8 +14,8 @@ reader has to know which product to open and how to read it.
 
 We want the page to answer first and show its evidence second.  We also want fewer places to look.
 
-For instance, a visitor opens Science and reads: "20 meters is open to Europe.  Doppler has stayed
-quiet since 12:00 UTC."  Below that sit the two charts that say so.
+For instance, a visitor opens Science and reads: "The Sun and the magnetic field are quiet."  Below
+that sit the readings and the two charts that say so.
 
 ## What we have
 
@@ -91,10 +91,38 @@ This has its own design, which waits for a day of spectrum measurements on AC0G-
 map stand side by side and show which broadcast stations we can hear now.  It runs as a separate
 service, as the FRC dashboard does.  station-web only frames it.
 
+The page opens with what the bands do: "20 meters is open to Europe."  That sentence comes from the
+stations we decoded in the last 15 minutes.  When the FT8 recorder has stopped, it says when the band
+was last open and claims nothing about now.
+
 ### Science
 
-Science gives every client a page, and clients that share a decoder share one.  A front page lists them, each with its one sentence, and beside
-it stands a list in four groups.  A station lists only what it runs.
+Science gives every client a page, and clients that share a decoder share one.  The front page opens
+with the Sun and the magnetic field, because they shape everything we measure.  Below that it lists
+the clients in four groups, each with its one sentence.  A station lists only what it runs.
+
+**The front page** begins with a sentence such as "The Sun and the magnetic field are quiet," and
+then shows:
+
+- Kp, which measures how much the magnetic field moves, worldwide
+- solar flux
+- X-rays from NOAA's GOES satellites, and the day's largest flare
+- the solar wind's speed, and which way its magnetic field points
+- protons
+- NOAA's three scales: R for radio blackouts, S for radiation storms, G for geomagnetic storms
+
+Two charts follow, X-rays and Kp over the last 24 hours.  Where the station has a magnetometer, the
+page also says whether our own reading agrees.
+
+**These readings already reach the station.**  The FRC dashboard's server fetches all of them from NOAA
+and offers one summary at `/api/spacewx`.  From v3.103 every station carries the dashboard.  Science
+can read that summary, so nothing new has to call NOAA.  hamsci-physics also fetches Kp and solar
+flux for its own models, and a station without the dashboard shows those two alone.  Each reading
+shows its age, and an old one says so.  The dashboard fetches only 6 hours of X-rays, so a
+24-hour chart needs a small change there, which goes to Nathaniel.
+
+We write "GOES" and no satellite number.  NOAA changes which satellite it uses; on 2026-12-27 GOES-18
+supplied the X-rays.
 
 | Group | Page | Fed by | What it answers |
 |---|---|---|---|
@@ -119,15 +147,20 @@ place, a strength and a time.  The page can show the three together or one alone
 keeps recordings only during a Meteor Scatter QSO Party, so the page says when the next party comes
 and, during one, how many recordings the station holds.
 
-**Timing** keeps the registration chart and the budget in view, and folds its other sections under
-"How we know."
+**Timing** carries over nearly all of today's Timing page.  Three things stay in view:
+
+- "Do the clocks agree?", one bar for each clock, as wide as it could be off
+- the registration chart, with its uncertainty shaded, over a day, a week or a month
+- the budget
+
+The rest folds under "How we know": the ranked clocks, time from radio alone, steadiness, the
+computer's own clock, and which minute WWVB named.
 
 **WWV/H** gathers what now lies across Propagation, Ionosphere and Test signal: signal over the day,
 modes and highest usable frequency, Doppler and phase, the path map, time of flight, and the
 test-signal analysis.  The first four stay in view.  The rest folds, and nothing gets deleted yet.
 
-TEC moves to GNSS VTEC.  Space weather moves to the front page of Science, because it helps every
-page.
+TEC moves to GNSS VTEC.  Space weather moves from Ionosphere to the front page of Science.
 
 ### One shape for every client
 
@@ -309,6 +342,8 @@ starts as a page to read.  None of this goes into v3.103, which is nearly built.
 
 6. One set of pages for everyone; signing in adds the buttons.  Operate becomes one page, This
    machine.
+7. Science opens with the Sun and the magnetic field.  "20 meters is open to Europe" belongs to
+   Listen.  Much of today's timing content moves to the new pages.
 
 ## Still open
 
