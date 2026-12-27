@@ -1,7 +1,7 @@
 # station-web: six places instead of twelve
 
 > **Audience:** contributor
-> **Status:** direction decided by Michael, 2026-12-27; two questions open at the end.  No code yet.
+> **Status:** direction decided by Michael, 2026-12-27; one step waits for Rob's review.  No code yet.
 > **Changes:** the page layout in sigmond's `tasks/plan-station-console.md` (eight areas become
 > five, plus Listen).  Its sign-in, job service and roles stand as decided.
 
@@ -88,7 +88,7 @@ service, as the FRC dashboard does.  station-web only frames it.
 
 ### Science
 
-Science gives every client a page.  A front page lists them, each with its one sentence, and beside
+Science gives every client a page, and clients that share a decoder share one.  A front page lists them, each with its one sentence, and beside
 it stands a list in four groups.  A station lists only what it runs.
 
 | Group | Page | Fed by | What it answers |
@@ -96,8 +96,7 @@ it stands a list in four groups.  A station lists only what it runs.
 | **Time** | Timing | hf-timestd | Which clock do we trust, and how far off could it be? |
 | | WWV/H | hf-timestd, hamsci-physics | How do WWV, WWVH, BPM and WWVB arrive here? |
 | **Spots** | WSPR | wspr-recorder | Which beacons do we hear, and how strong? |
-| | FT8 and FT4 | psk-recorder | Who do we hear, and from where? |
-| | Meteor scatter | meteor-scatter | How many meteor pings, and when? |
+| | FT8, FT4 and MSK144 | psk-recorder, meteor-scatter | Who do we hear, and from where?  Who came by way of a meteor? |
 | **Soundings** | Chirps | chirp-recorder | Which CODAR transmitters do we hear, and by what paths? |
 | | HFDL | hfdl-recorder | Which aircraft ground stations do we hear, and with what delay? |
 | | Digisonde | digisonde-recorder | What did each sounder's sweep show? |
@@ -106,8 +105,14 @@ it stands a list in four groups.  A station lists only what it runs.
 | | Magnetometer | mag-recorder | What did the magnetic field do today? |
 | | GRAPE | hamsci-physics | Did yesterday's Doppler data arrive? |
 
-A row of tabs can't hold twelve names on a phone.  A grouped list can, and it takes a thirteenth
+A row of tabs can't hold eleven names on a phone.  A grouped list can, and it takes a twelfth
 without a new layout.
+
+**FT8, FT4 and MSK144** share a page.  MSK144 is the mode hams use to bounce signals off meteor
+trails.  The same program, jt9, decodes all three, and each spot has the same form: a callsign, a
+place, a strength and a time.  The page can show the three together or one alone.  meteor-scatter
+keeps recordings only during a Meteor Scatter QSO Party, so the page says when the next party comes
+and, during one, how many recordings the station holds.
 
 **Timing** keeps the registration chart and the budget in view, and folds its other sections under
 "How we know."
@@ -176,12 +181,12 @@ I looked at AC0G-ND on 2026-12-27.
 | chirp-recorder | arrival rows for each transmitter, and daily phase files |
 | mag-recorder | one reading a second since October 7 |
 | hamsci-physics | GRAPE and VTEC, which have pages now |
-| meteor-scatter | recordings and pings.  No spots stood among the latest 150,000 rows, about six hours |
+| meteor-scatter | spots, few outside a shower.  None stood among the latest 150,000 rows, about six hours |
 | hf-tec | nothing on this station yet; its beacons transmit from Alaska |
 | digisonde-recorder | a capture tool and a decoder; the running client comes later |
 | superdarn-sounder | nothing on this station yet; it stays optional |
 
-So the first six can have full pages.  HF-TEC and Digisonde get theirs when they have data, and
+So the first six rows can have full pages.  meteor-scatter's spots join FT8 and FT4.  HF-TEC and Digisonde get theirs when they have data, and
 until then their pages say so.
 
 ### Magnetometer
@@ -255,7 +260,7 @@ Each step ships alone.
 3. **Science's front page and list,** with a basic page for every client from what sigmond knows.
 4. **Timing and WWV/H,** gathered from today's pages.
 5. **The summary file.**  The contract section first, then FT8 and FT4, then WSPR.  Those two prove it.
-6. **Magnetometer, HFDL, Chirps and Meteor scatter.**
+6. **Magnetometer, HFDL and Chirps,** and MSK144 on the FT8 and FT4 page.
 7. **Docs with one search.**
 8. **Remove what nothing uses,** beginning with `/api/correlations`, after we check that no other
    program calls it.
@@ -284,10 +289,12 @@ for the security trial on AC0G-B4.  None of this goes into v3.103, which is near
 2. The time-station pages gather under Timing and WWV/H.  This replaces his earlier choice the same
    day, one Propagation page.  The detail folds away, and nothing gets deleted yet.
 3. ka9q-web stays separate for now.
-4. Every client gets a page: WSPR, FT8, meteor scatter, Digisonde, chirps, HF-TEC, HFDL, GNSS VTEC,
-   and new ones as they come.
+4. Every client gets a page: WSPR, FT8, Digisonde, chirps, HF-TEC, HFDL, GNSS VTEC, and new ones as
+   they come.  Meteor scatter shares the FT8 page, because its spots and its decoder are the same.
+5. The layout as proposed here: the four groups and their names, the five-part page, and a summary
+   file from each client.
 
 ## Still open
 
-- Whether each client writes a summary file, as proposed here (Michael, then Rob for the contract).
-- The four groups and their names.
+- The summary file adds a section to the client contract.  Rob reviews that section before any
+  client writes one (step 5).  Steps 1 to 4 don't wait for it.
