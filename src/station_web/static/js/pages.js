@@ -751,6 +751,95 @@
         return s;
     }
 
+    /** A day of half hours as one line, with an optional band around it.
+     *  Each point: [low, middle, high, what to say], or null for a gap. */
+    function dayLine(w, points, opts) {
+        const W = 420, H = 170, L = 40, R = 8, T = 10, B = 24;
+        const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': opts.label });
+        const seen = points.filter(Boolean);
+        const lo = Math.min(opts.lo, ...seen.map(q => q[1])), hi = Math.max(opts.hi, ...seen.map(q => q[1]));
+        const step = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(v => (hi - lo) / v <= 5) || (hi - lo) / 4;
+        const x = j => L + (j + 0.5) * (W - L - R) / points.length;
+        const y = v => T + (hi - Math.min(hi, Math.max(lo, v))) / (hi - lo) * (H - T - B);
+        for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+            s.append(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: opts.signed && v === 0 ? 'var(--dim)' : 'var(--rule)' }),
+                     svg('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, `${opts.signed && v > 0 ? '+' : ''}${v}`));
+        }
+        for (let j = 0; j < points.length; j++) {
+            const t = w.start + j * w.cell_s;
+            if (t % 21600 === 0 && j < points.length - 3) s.append(svg('text', { x: L + j * (W - L - R) / points.length, y: H - 5 }, hhmm(t)));
+        }
+        const runs = [];
+        points.forEach((q, j) => {
+            if (!q) return;
+            if (j && points[j - 1]) runs[runs.length - 1].push([j, q]); else runs.push([[j, q]]);
+        });
+        const d = (run, k) => run.map(([j, q]) => `${x(j).toFixed(1)} ${y(q[k]).toFixed(1)}`);
+        runs.forEach(run => {
+            if (opts.band) s.append(svg('path', { d: `M${d(run, 2).concat(d(run, 0).reverse()).join('L')}Z`, fill: 'var(--blue)', 'fill-opacity': 0.25 }));
+            if (run.length === 1) s.append(svg('circle', { cx: x(run[0][0]), cy: y(run[0][1][1]), r: 3, fill: 'var(--blue)' }));
+            else s.append(svg('path', { d: `M${d(run, 1).join('L')}`, fill: 'none', stroke: 'var(--blue)', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+        });
+        points.forEach((q, j) => {
+            if (!q) return;
+            const hit = svg('rect', { x: L + j * (W - L - R) / points.length, y: T, width: (W - L - R) / points.length, height: H - T - B, fill: 'transparent' });
+            hit.append(svg('title', {}, `${hhmm(w.start + j * w.cell_s)} UTC: ${q[3]}`));
+            s.append(hit);
+        });
+        return s;
+    }
+
+    // The share of WWVB's minutes read, on the same hue as the strengths above.
+    const SHARES = [[0.9, '#cce3fd', 'nearly all'], [0.6, '#84b9f3', 'most'], [0.3, '#338ced', 'some'], [0.001, '#1757ac', 'few']];
+
+    function wwvbStrip(w, b) {
+        const W = 800, L = 104, R = 4, ROW = 24, T = 4, H = T + ROW + 24;
+        const n = b.cells.length, cw = (W - L - R) / n;
+        const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'How many of its minutes we read from WWVB, by half hour' });
+        s.append(svg('text', { x: 0, y: T + 16, class: 'name' }, 'WWVB 0.06'));
+        b.cells.forEach((c, j) => {
+            const share = c && c[1] ? c[0] / c[1] : 0;
+            const box = svg('rect', { x: L + j * cw + 1, y: T + 1, width: cw - 2, height: ROW - 2, rx: 2,
+                fill: share > 0 ? SHARES.find(v => share >= v[0])[1] : c ? 'var(--panel)' : 'none', stroke: c ? 'none' : 'var(--rule)', 'stroke-dasharray': '2 3' });
+            box.append(svg('title', {}, `WWVB, ${hhmm(w.start + j * w.cell_s)} UTC: ${c ? `read ${c[0]} of ${c[1]} minutes` : 'no record'}`));
+            s.append(box);
+            const t = w.start + j * w.cell_s;
+            if (t % 10800 === 0 && j < n - 2) s.append(svg('text', { x: L + j * cw, y: H - 5 }, hhmm(t)));
+        });
+        const key = el('p', { cls: 'key' }, ...SHARES.slice().reverse().map(([, c, t]) =>
+            el('span', null, el('i', { attr: { style: `background:${c}` } }), t)),
+            el('span', null, el('i', { attr: { style: 'background:var(--panel);outline:1px solid var(--rule)' } }), 'none'),
+            b.cells.every(Boolean) ? null : el('span', null, el('i', { attr: { style: 'border:1px dashed var(--dim)' } }), 'no record'));
+        return el('div', { cls: 'scroll' }, el('div', { cls: 'daychart' }, s), key);
+    }
+
+    function wwvbPart(w) {
+        const b = w.wwvb;
+        if (!b) return null;
+        const reading = (name, value, note) => el('div', null, el('span', { text: name }), el('b', { text: value }), el('span', { text: note }));
+        const ms = v => `${Math.abs(v).toFixed(1)} ms ${v < 0 ? 'early' : 'late'}`;
+        const strong = b.cells.map(c => (c && c[2] !== null ? [c[2], c[2], c[2], `${c[2].toFixed(0)} dB`] : null));
+        const came = (b.arrival || []).map(a => (a ? [a[0], a[1], a[2], `${ms(a[1])}, the middle of ${a[3]} minutes; half of them fell from ${ms(a[0])} to ${ms(a[2])}`] : null));
+        const charts = [];
+        if (strong.some(Boolean)) charts.push(el('div', null, el('h3', { text: 'Strength, dB above the noise' }), dayLine(w, strong, { label: 'WWVB strength over the day', lo: 0, hi: 40 })));
+        if (came.some(Boolean)) charts.push(el('div', null, el('h3', { text: 'Arrival, ms early or late' }), dayLine(w, came, { label: 'WWVB arrival time over the day', lo: -4, hi: 4, signed: true, band: true })));
+        return el('section', { attr: { id: 'wwvb', style: 'margin-top:40px' } },
+            el('h2', { text: 'WWVB, on 60 kHz' }),
+            el('p', { attr: { style: 'margin:8px 0 16px' }, cls: b.state === 'attention' ? 'warn' : '', text: b.text }),
+            el('div', { cls: 'readings' },
+                reading('Last minute read', b.named || 'none', b.age_s === null ? 'in 24 hours' : ago(b.age_s)),
+                reading('This station\'s clock', b.agrees === null ? 'not checked' : b.agrees ? 'agrees' : 'disagrees', 'on which minute it is'),
+                reading('Read in the last hour', `${b.hour[0]} of ${b.hour[1]}`, 'minutes'),
+                reading('Strength', b.snr_db === null ? 'none' : `${b.snr_db.toFixed(0)} dB`, 'above the noise, last hour')),
+            el('p', { cls: 'note', attr: { style: 'margin:20px 0 12px' }, text: 'WWVB sends a code each minute that names the minute.  One box for each half hour, UTC: the lighter the box, the more minutes we read.' }),
+            wwvbStrip(w, b),
+            charts.length ? el('div', { cls: 'charts' }, ...charts) : null,
+            fold('wwvb-how', 'How to read these', '', el('p', { text: 'WWVB sends its ordinary code in 48 minutes of each hour.  From :10 to :15 and from :40 to :45 it sends a longer one, which we don\'t count.' }),
+                came.some(Boolean) ? el('p', { attr: { style: 'margin-top:10px' }, text: 'Zero on the arrival chart marks the day\'s middle arrival, so the chart shows how the arrival moves, not how long the trip takes.  The band holds the middle half of the minutes.' })
+                    : el('p', { attr: { style: 'margin-top:10px' }, text: 'This station doesn\'t record when each WWVB minute arrives.' }),
+                el('p', { attr: { style: 'margin-top:10px' }, text: 'The strength comes from the decoder\'s own estimate, which stops at 40 dB.  Don\'t compare it with the WWV strengths above.' })));
+    }
+
     function wwvPage(p, d, w) {
         const kids = [el('h1', { text: w.sentence.text })];
         kids.push(el('p', { cls: 'age', text: [w.sentence.detail, w.age_s === null ? '' : `The recorder last listened ${ago(w.age_s)}.`]
@@ -764,9 +853,9 @@
             kids.push(el('div', { cls: 'two', attr: { style: 'margin-top:32px' } },
                 el('div', null, el('h2', { text: 'The last hour' }), table(['Broadcast', 'Heard', 'Strength', 'Path'], near.map(r =>
                     [`${r.station} ${r.mhz} MHz`, r.minutes ? `${r.minutes} minute${r.minutes === 1 ? '' : 's'}` : `last at ${hhmm(r.last)}`,
-                     r.snr_db === null ? '' : `${r.snr_db.toFixed(0)} dB`, r.mode || ''])),
-                    w.wwvb ? el('p', { attr: { style: 'margin-top:14px' }, text: w.wwvb }) : null), right));
+                     r.snr_db === null ? '' : `${r.snr_db.toFixed(0)} dB`, r.mode || '']))), right));
         }
+        kids.push(wwvbPart(w));
         const below = [el('h2', { text: 'More', attr: { style: 'margin-top:32px' } }),
             fold('decide', 'What counts as heard', w.set_aside ? `${w.set_aside} minutes set aside` : 'nothing set aside',
                 el('p', { text: `A minute counts when the station\'s tick arrives within ${w.on_time_ms} ms of the moment its path calls for.` }),

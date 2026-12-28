@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional
 from station_web import heavy, projected
 from station_web.broadcast import DEFAULT_STATIONS
 from station_web.config import Settings
-from station_web.services import wwvb
+from station_web.services import wwvb_answer
 from station_web.services.channels import discover_channels
 from station_web.services.station_answer import ago
 from station_web.timeutil import utcnow
@@ -103,20 +103,12 @@ def _clock(epoch: float) -> str:
     return "at " + datetime.fromtimestamp(epoch, timezone.utc).strftime("%H:%M") + " UTC"
 
 
-def _wwvb(settings: Settings, now: datetime) -> Optional[str]:
-    """WWVB sends a code, not ticks we time, so it gets a line and no box."""
+def _wwvb(settings: Settings, now: datetime, first: int) -> Optional[Dict[str, Any]]:
+    """WWVB sends a code, not ticks we time, so it gets a box of its own."""
     try:
-        d = wwvb.summary(settings, n=0)
+        return wwvb_answer.answer(settings, now, first, CELL_S, CELLS)
     except (OSError, ValueError):
         return None
-    if not d.get("available"):
-        return None
-    last = (d["frames"]["last_plausible"] or {})
-    named, at = last.get("minute"), wwvb._parse_ts(last.get("ts"))
-    if not named or at is None:
-        return "WWVB, on 60 kHz: no minute decoded yet today."
-    return (f"WWVB, on 60 kHz, last named the minute {ago((now - at).total_seconds())}: "
-            f"{str(named)[11:16]} UTC.")
 
 
 def answer(settings: Settings, now: Optional[datetime] = None) -> Dict[str, Any]:
@@ -138,6 +130,7 @@ def answer(settings: Settings, now: Optional[datetime] = None) -> Dict[str, Any]
                         heard[key].append((float(minute), float(snr), mode))
                     else:
                         other[key] += 1
+        box = _wwvb(settings, now, first)
     rows = []
     where = {s.name: s for s in DEFAULT_STATIONS}
     for s in DEFAULT_STATIONS:
@@ -162,7 +155,7 @@ def answer(settings: Settings, now: Optional[datetime] = None) -> Dict[str, Any]
     here = settings.station_metadata
     placed = bool(here["latitude"] or here["longitude"])
     return {"sentence": sentence(rows, listen["age_s"]), "age_s": listen["age_s"], "rows": rows,
-            "start": first, "cell_s": CELL_S, "on_time_ms": ON_TIME_MS, "wwvb": _wwvb(settings, now),
+            "start": first, "cell_s": CELL_S, "on_time_ms": ON_TIME_MS, "wwvb": box,
             "set_aside": sum(r["other"] for r in rows),
             "here": {"lat": here["latitude"], "lon": here["longitude"]} if placed else None,
             "places": [{"name": n, "lat": where[n].latitude, "lon": where[n].longitude,
