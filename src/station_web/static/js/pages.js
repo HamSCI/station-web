@@ -528,14 +528,17 @@
         return `${v.toFixed(Math.abs(v) >= 10 || v === 0 ? 0 : 1).replace('-', '\u2212')} ${u}`;
     }
 
+    /** Drawn at the size it shows, so a phone's labels stay readable. */
+    function chartWidth() { return Math.max(320, Math.min(840, $('main').clientWidth - (innerWidth > 800 ? 320 : 32))); }
+
     /** Each clock's bar: where it puts the time, and twice its stated doubt. */
     function clockChart(rows) {
-        const W = 800, L = 60, R = 16, ROW = 46, H = rows.length * ROW + 34;
+        const W = chartWidth(), L = 34, R = 30, ROW = 46, H = rows.length * ROW + 34;
         const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img',
                                'aria-label': 'Where each clock puts the time, with its doubt' });
         const far = Math.max(...rows.map(r => Math.abs(r.offset_ms) + 2 * r.sigma_ms)) * 1.08;
         const step = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
-            .find(v => far / v <= 4) || far / 4;
+            .find(v => far / v <= (W < 500 ? 2 : 4)) || far / 4;
         const x = v => L + (v / far + 1) / 2 * (W - L - R);
         for (let k = -Math.floor(far / step); k <= far / step; k++) {
             s.append(svg('line', { x1: x(k * step), x2: x(k * step), y1: 6, y2: H - 26,
@@ -562,7 +565,7 @@
     /** The doubt over a period, on a log scale: it runs from microseconds to
      *  milliseconds when the clock in use changes. */
     function doubtChart(d, say) {
-        const W = 800, H = 230, L = 62, R = 12, T = 22, B = 26;
+        const W = chartWidth(), H = 230, L = 62, R = 12, T = 22, B = 26;
         const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'How far off our times could be, over the period' });
         const pts = d.points.filter(p => p[1] > 0);
         const lo = Math.floor(Math.log10(Math.min(...pts.map(p => p[1]))) - 0.05);
@@ -574,10 +577,10 @@
                      svg('text', { x: 0, y: y(10 ** k) + 4 }, span(10 ** k).replace('.0', '')));
         }
         const hours = (d.end - d.start) / 3600;
-        const tick = hours <= 6 ? 3600 : hours <= 24 ? 10800 : 86400;
+        const tick = (hours <= 6 ? 3600 : hours <= 24 ? 10800 : 86400) * (W < 500 ? 2 : 1);
         for (let t = Math.ceil(d.start / tick) * tick; t <= d.end; t += tick) {
             if (x(t) > W - 40) break;
-            s.append(svg('text', { x: x(t), y: H - 6 }, tick < 86400 ? hhmm(t) : new Date(t * 1000).toISOString().slice(5, 10)));
+            s.append(svg('text', { x: x(t), y: H - 6 }, tick < 80000 ? hhmm(t) : new Date(t * 1000).toISOString().slice(5, 10)));
         }
         const usual = Object.entries(d.share).sort((a, b) => b[1] - a[1])[0][0];
         const gap = Math.max(300, 3 * (d.end - d.start) / 1500);
@@ -634,7 +637,7 @@
                 return;
             }
             const say = d.changes.map(c => [`${c.time.slice(5, 16).replace('T', ' ')}`, c.from || 'none', c.to || 'none']).reverse();
-            const pct = v => (v > 0.999 && v < 1 ? 'over 99.9' : v < 0.001 ? 'under 0.1' : (100 * v).toFixed(v > 0.99 && v < 1 ? 1 : 0));
+            const pct = v => (v > 0.999 && v < 1 ? 'over 99.9' : v < 0.001 ? 'under 0.1' : (100 * v).toFixed(v < 1 && (v > 0.9 || v < 0.1) ? 1 : 0));
             const held = Object.entries(d.share).sort((a, b) => b[1] - a[1]).map(([t, v]) => `${t} ${pct(v)} %`).join(', ');
             body.replaceChildren(el('p', { attr: { style: 'margin:12px 0 4px' }, text: `In use: ${held} of the time.` }),
                 doubtChart(d, t => { note.textContent = t; }), note,
