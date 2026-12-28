@@ -538,7 +538,7 @@
                                'aria-label': 'Where each clock puts the time, with its doubt' });
         const far = Math.max(...rows.map(r => Math.abs(r.offset_ms) + 2 * r.sigma_ms)) * 1.08;
         const step = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
-            .find(v => far / v <= (W < 500 ? 2 : 4)) || far / 4;
+            .find(v => far / v <= (W < 500 ? 2.5 : 4.5)) || far / 4;
         const x = v => L + (v / far + 1) / 2 * (W - L - R);
         for (let k = -Math.floor(far / step); k <= far / step; k++) {
             s.append(svg('line', { x1: x(k * step), x2: x(k * step), y1: 6, y2: H - 26,
