@@ -46,6 +46,7 @@ def test_strength_and_the_sentence(settings, db):
     d, r = rows(settings)
     assert d["sentence"]["text"] == "WWV arrives on two frequencies, strongest on 5 MHz."
     assert "WWVH hasn't come through in 24 hours." in d["sentence"]["detail"]
+    assert d["snr_bandwidth_hz"] == 100
     assert r["WWV", 5.0]["snr_db"] == 27.0 and r["WWV", 5.0]["minutes"] == 20
 
 

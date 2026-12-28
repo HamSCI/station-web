@@ -56,6 +56,7 @@ def test_a_full_hour_reads_as_full(settings, ledger):
     assert b["hour"][0] == b["hour"][1] >= 46
     assert b["cells"][-2] == [24, 24, 30.0]
     assert b["state"] == "ok" and b["agrees"] is True and b["snr_db"] == 30.0
+    assert b["snr_bandwidth_hz"] == 7.1
     assert b["named"] == "14:18 UTC"
     assert b["arrival"] is None
 

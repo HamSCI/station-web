@@ -821,7 +821,7 @@
         const strong = b.cells.map(c => (c && c[2] !== null ? [c[2], c[2], c[2], `${c[2].toFixed(0)} dB`] : null));
         const came = (b.arrival || []).map(a => (a ? [a[0], a[1], a[2], `${ms(a[1])}, the middle of ${a[3]} minutes; half of them fell from ${ms(a[0])} to ${ms(a[2])}`] : null));
         const charts = [];
-        if (strong.some(Boolean)) charts.push(el('div', null, el('h3', { text: 'Strength, dB above the noise' }), dayLine(w, strong, { label: 'WWVB strength over the day', lo: 0, hi: 40 })));
+        if (strong.some(Boolean)) charts.push(el('div', null, el('h3', { text: `Strength, dB above the noise in ${b.snr_bandwidth_hz} Hz` }), dayLine(w, strong, { label: 'WWVB strength over the day', lo: 0, hi: 40 })));
         if (came.some(Boolean)) charts.push(el('div', null, el('h3', { text: 'Arrival, ms early or late' }), dayLine(w, came, { label: 'WWVB arrival time over the day', lo: -4, hi: 4, signed: true, band: true })));
         return el('section', { attr: { id: 'wwvb', style: 'margin-top:40px' } },
             el('h2', { text: 'WWVB, on 60 kHz' }),
@@ -830,14 +830,14 @@
                 reading('Last minute read', b.named || 'none', b.age_s === null ? 'in 24 hours' : ago(b.age_s)),
                 reading('This station\'s clock', b.agrees === null ? 'not checked' : b.agrees ? 'agrees' : 'disagrees', 'on which minute it is'),
                 reading('Read in the last hour', `${b.hour[0]} of ${b.hour[1]}`, 'minutes'),
-                reading('Strength', b.snr_db === null ? 'none' : `${b.snr_db.toFixed(0)} dB`, 'above the noise, last hour')),
+                reading('Strength', b.snr_db === null ? 'none' : `${b.snr_db.toFixed(0)} dB`, `above the noise in ${b.snr_bandwidth_hz} Hz`)),
             el('p', { cls: 'note', attr: { style: 'margin:20px 0 12px' }, text: 'WWVB sends a code each minute that names the minute.  One box for each half hour, UTC: the lighter the box, the more minutes we read.' }),
             wwvbStrip(w, b),
             charts.length ? el('div', { cls: 'charts' }, ...charts) : null,
             fold('wwvb-how', 'How to read these', '', el('p', { text: 'WWVB sends its ordinary code in 48 minutes of each hour.  From :10 to :15 and from :40 to :45 it sends a longer one, which we don\'t count.' }),
                 came.some(Boolean) ? el('p', { attr: { style: 'margin-top:10px' }, text: 'Zero on the arrival chart marks the day\'s middle arrival, so the chart shows how the arrival moves, not how long the trip takes.  The band holds the middle half of the minutes.' })
                     : el('p', { attr: { style: 'margin-top:10px' }, text: 'This station doesn\'t record when each WWVB minute arrives.' }),
-                el('p', { attr: { style: 'margin-top:10px' }, text: 'The strength comes from the decoder\'s own estimate, which stops at 40 dB.  Don\'t compare it with the WWV strengths above.' })));
+                el('p', { attr: { style: 'margin-top:10px' }, text: `The strength compares the carrier with the noise in ${b.snr_bandwidth_hz} Hz, because the decoder averages 0.14 seconds of each second.  For the noise in 1 Hz (C/N0, in dB-Hz), add ${(10 * Math.log10(b.snr_bandwidth_hz)).toFixed(1)} dB.  The estimate stops at 40 dB.` })));
     }
 
     function wwvPage(p, d, w) {
@@ -846,7 +846,7 @@
             .filter(Boolean).join('  ') }));
         if (w.rows.length) {
             kids.push(el('h2', { text: 'The last 24 hours', attr: { style: 'margin-top:32px' } }),
-                el('p', { cls: 'note', attr: { style: 'margin:6px 0 12px' }, text: 'One row for each broadcast, in MHz, and one box for each half hour, UTC.  The lighter the box, the stronger the signal.' }),
+                el('p', { cls: 'note', attr: { style: 'margin:6px 0 12px' }, text: 'One row for each broadcast, in MHz, and one box for each half hour, UTC.  The lighter the box, the stronger the signal: the station\'s tick, in dB above the noise in ' + w.snr_bandwidth_hz + ' Hz.' }),
                 dayChart(w));
             const near = w.rows.filter(r => r.minutes >= 3 || r.last);
             const right = w.here ? el('div', null, el('h2', { text: 'Where' }), mapChart(w.here, w.places)) : null;

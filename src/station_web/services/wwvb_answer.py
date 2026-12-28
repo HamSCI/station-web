@@ -36,6 +36,10 @@ LAG_S = (45.0, 115.0)
 READ_BY_S = 120
 #: The longer code lasts 6 minutes; past this WWVB has gone, not paused.
 QUIET_S = 900.0
+#: hf-timestd weighs the mean of each second's 850-990 ms (wwvb_demod.
+#: extract_pm_bits) against its scatter, so the noise it sees is what fits in
+#: 1 / 0.14 s.  Known signals in white noise read back within 0.2 dB there.
+SNR_BANDWIDTH_HZ = 7.1
 #: A half hour gets an arrival time with this many minutes behind it.
 ARRIVAL_MIN = 5
 
@@ -160,6 +164,7 @@ def answer(settings: Settings, now: datetime, first: int, cell_s: int, cells: in
     hour = [m for m in due if m >= end - 3600 - READ_BY_S]
     out = {"cells": grid, "hour": [sum(m in counted for m in hour), len(hour)],
            "snr_db": round(median(hour_snr), 1) if hour_snr else None,
+           "snr_bandwidth_hz": SNR_BANDWIDTH_HZ,
            "named": None if newest is None else _at(newest[1]),
            "age_s": None if newest is None else round(end - newest[0], 1), "agrees": None}
     if newest is not None:

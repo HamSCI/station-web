@@ -35,6 +35,10 @@ COLUMNS = ("minute_boundary_utc", "station", "frequency_mhz", "snr_db", "clock_o
 #: A tick this far from its expected arrival belongs to something else.  The
 #: modes of one path differ by a few ms; WWV and WWVH by 18 ms here.
 ON_TIME_MS = 5.0
+#: hf-timestd's strength for these stations: the mean over the minute's ticks of
+#: 20 log10(matched-filter peak / noise sigma).  For a 5 ms tick that equals the
+#: tone's power over the noise in 100 Hz of the demodulated audio.
+SNR_BANDWIDTH_HZ = 100
 CELL_S = 1800
 CELLS = 48
 #: A half hour counts, and has a strength, with this many minutes heard: over
@@ -155,7 +159,8 @@ def answer(settings: Settings, now: Optional[datetime] = None) -> Dict[str, Any]
     here = settings.station_metadata
     placed = bool(here["latitude"] or here["longitude"])
     return {"sentence": sentence(rows, listen["age_s"]), "age_s": listen["age_s"], "rows": rows,
-            "start": first, "cell_s": CELL_S, "on_time_ms": ON_TIME_MS, "wwvb": box,
+            "start": first, "cell_s": CELL_S, "on_time_ms": ON_TIME_MS,
+            "snr_bandwidth_hz": SNR_BANDWIDTH_HZ, "wwvb": box,
             "set_aside": sum(r["other"] for r in rows),
             "here": {"lat": here["latitude"], "lon": here["longitude"]} if placed else None,
             "places": [{"name": n, "lat": where[n].latitude, "lon": where[n].longitude,
