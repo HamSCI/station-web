@@ -2,8 +2,8 @@
 
 > **Audience:** contributor
 > **Status:** direction decided by Michael, 2026-12-27; one step waits for Rob's review.  No code yet.
-> **Changes:** the page layout in sigmond's `tasks/plan-station-console.md` (eight areas become
-> five, plus Listen).  Its sign-in, job service and roles stand as decided.
+> **Goes with:** sigmond's `tasks/plan-station-console.md`, which holds the sign-in, the job service and
+> the list of actions.
 
 ## What we want, and why
 
@@ -14,8 +14,8 @@ reader has to know which product to open and how to read it.
 
 We want the page to answer first and show its evidence second.  We also want fewer places to look.
 
-For instance, a visitor opens Science and reads: "20 meters is open to Europe.  Doppler has stayed
-quiet since 12:00 UTC."  Below that sit the two charts that say so.
+For instance, a visitor opens Science and reads: "The Sun and the magnetic field are quiet."  Below
+that sit the readings and the two charts that say so.
 
 ## What we have
 
@@ -65,11 +65,11 @@ Three rules keep the sentences honest:
 | **Listen** | What can I hear, and from where? | the new listening app |
 | **Contesting** | Where are the bands open? | the FRC dashboard, unchanged |
 | **Science** | What do our measurements show? | a page for each client, in four groups |
-| **Operate** | How do I change something? | clients, radio, diagnosis, system (the console plan) |
+| **This machine** | What runs here, and how do I change it? | updates, adding a client, receivers, network, disk, backup, remote access |
 | **Docs** | How does it work? | Documentation and Commands, with one search box |
 
 A place appears only where the station has something to put in it.  A magnetometer-only station
-shows Station, Science, Operate and Docs.
+shows Station, Science, This machine and Docs.
 
 ### Station
 
@@ -77,6 +77,11 @@ One sentence at the top: "Working.  Everything has reported within its usual tim
 need attention."  Then each problem, with what it affects and what to do.  Then four short lines:
 receiver, clock, uploads, disk.  The link to ka9q-web stays on this page.  Everything else folds away: the client table, the freshness table,
 the registration, the storage ledger and the configuration check.
+
+The sentence must be fresh when the page opens.  Today the client table, the release comparison and
+the check get refreshed only when somebody opens the page.  On 2026-12-27 a first visit to AC0G-ND showed
+data three days old, and the new data took 26 seconds to come.  So the station should refresh the few
+facts behind the sentence on a schedule.  We measure what that costs before we choose how often.
 
 The console plan already puts the fixing action beside each problem.  That fits here without change.
 
@@ -86,10 +91,45 @@ This has its own design, which waits for a day of spectrum measurements on AC0G-
 map stand side by side and show which broadcast stations we can hear now.  It runs as a separate
 service, as the FRC dashboard does.  station-web only frames it.
 
+The page opens with what the bands do: "20 meters is open to Europe."  That sentence comes from the
+stations we decoded in the last 15 minutes.  When the FT8 recorder has stopped, it says when the band
+was last open and claims nothing about now.
+
 ### Science
 
-Science gives every client a page, and clients that share a decoder share one.  A front page lists them, each with its one sentence, and beside
-it stands a list in four groups.  A station lists only what it runs.
+Science gives every client a page, and clients that share a decoder share one.  The front page opens
+with the Sun and the magnetic field, because they shape everything we measure.  Below that it lists
+the clients in four groups, each with its one sentence.  A station lists only what it runs.
+
+**The front page** begins with a sentence such as "The Sun and the magnetic field are quiet," and
+then shows:
+
+- Kp, which measures how much the magnetic field moves, worldwide
+- solar flux
+- X-rays from NOAA's GOES satellites, and the day's largest flare
+- the solar wind's speed, and which way its magnetic field points
+- protons
+- NOAA's three scales: R for radio blackouts, S for radiation storms, G for geomagnetic storms
+
+Two charts follow, X-rays and Kp over the last 24 hours.  Where the station has a magnetometer, the
+page also says whether our own reading agrees.
+
+**These readings already reach the station.**  The FRC dashboard's server fetches all of them from NOAA
+and offers one summary at `/api/spacewx`.  From v3.103 every station carries the dashboard.  Science
+can read that summary, so nothing new has to call NOAA.  hamsci-physics also fetches Kp and solar
+flux for its own models, and a station without the dashboard shows those two alone.  Each reading
+shows its age, and an old one says so.  The dashboard fetches only 6 hours of X-rays, so a
+24-hour chart needs a small change there, which goes to Nathaniel.
+
+**The event response already watches GOES.**  Every hour wd30 reads NOAA's list of flares.  When a flare
+of class M1 or stronger strikes a sunlit path, wd30 orders the enrolled stations to save their
+recordings around it.  The front page should show that beside the flare: "M2.3 at 14:30 UTC.  This
+station saved its recordings from 13:50 to 16:20."  The station learns this from the orders it
+receives.  The list names each flare and its times, not the X-ray level through the day, so the
+chart still needs the dashboard's readings.
+
+We write "GOES" and no satellite number.  NOAA changes which satellite it uses; on 2026-12-27 GOES-18
+supplied the X-rays.
 
 | Group | Page | Fed by | What it answers |
 |---|---|---|---|
@@ -97,7 +137,7 @@ it stands a list in four groups.  A station lists only what it runs.
 | | WWV/H | hf-timestd, hamsci-physics | How do WWV, WWVH, BPM and WWVB arrive here? |
 | **Spots** | WSPR | wspr-recorder | Which beacons do we hear, and how strong? |
 | | FT8, FT4 and MSK144 | psk-recorder, meteor-scatter | Who do we hear, and from where?  Who came by way of a meteor? |
-| **Soundings** | Chirps | chirp-recorder | Which CODAR transmitters do we hear, and by what paths? |
+| **Soundings** | Chirps | chirp-recorder | Which CODAR sweeps do we hear, and with what delays? |
 | | HFDL | hfdl-recorder | Which aircraft ground stations do we hear, and with what delay? |
 | | Digisonde | digisonde-recorder | What did each sounder's sweep show? |
 | | HF-TEC | hf-tec | How many electrons lie along each beacon's path? |
@@ -114,15 +154,20 @@ place, a strength and a time.  The page can show the three together or one alone
 keeps recordings only during a Meteor Scatter QSO Party, so the page says when the next party comes
 and, during one, how many recordings the station holds.
 
-**Timing** keeps the registration chart and the budget in view, and folds its other sections under
-"How we know."
+**Timing** carries over nearly all of today's Timing page.  Three things stay in view:
+
+- "Do the clocks agree?", one bar for each clock, as wide as it could be off
+- the registration chart, with its uncertainty shaded, over a day, a week or a month
+- the budget
+
+The rest folds under "How we know": the ranked clocks, time from radio alone, steadiness, the
+computer's own clock, and which minute WWVB named.
 
 **WWV/H** gathers what now lies across Propagation, Ionosphere and Test signal: signal over the day,
 modes and highest usable frequency, Doppler and phase, the path map, time of flight, and the
 test-signal analysis.  The first four stay in view.  The rest folds, and nothing gets deleted yet.
 
-TEC moves to GNSS VTEC.  Space weather moves to the front page of Science, because it helps every
-page.
+TEC moves to GNSS VTEC.  Space weather moves from Ionosphere to the front page of Science.
 
 ### One shape for every client
 
@@ -130,12 +175,69 @@ A reader who has learned one page should know them all.  Each page holds the sam
 same order:
 
 1. **The sentence.**  "237 stations heard in the last hour, most from Europe on 20 meters."
-2. **Now.**  The latest results, as a short table.
+2. **Now.**  The client's activity as it happens, drawn from `smd watch`.  See "Now" below.
 3. **The last 24 hours.**  One chart.
 4. **Where.**  A map, when the client knows positions.
-5. **Is it working?**  Last data, days kept, uploads.  This links to the client's page in Operate.
+5. **Is it working?**  Last data, days kept, uploads.  An operator who has signed in finds the
+   client's buttons here.
 
 Anything special to a client follows below: an ionogram, a budget, a list of aircraft.
+
+### Now: what `smd watch` shows, on the page
+
+sigmond can already show each client at work.  `smd watch psk` prints one row for every 15 seconds,
+with a count for each band.  `smd watch wspr` does the same every two minutes.  The page draws those
+same rows as a table, and its controls are the command's own options:
+
+| On the page | In the command |
+|---|---|
+| Band: 20 m | `--band 20m` |
+| Show: the first 5 | `5` |
+| Show: everything | `-v` |
+| Receiver, where a station has more than one | `--receiver AC0G-B4` |
+
+A client offers only the options its command has.  `wspr` and `psk` take a band; the others don't.
+
+| Page | Command |
+|---|---|
+| WSPR | `smd watch wspr` |
+| FT8 and FT4; MSK144 | `smd watch psk`; `smd watch meteor` |
+| Chirps, HFDL, HF-TEC, Magnetometer | `smd watch chirp`, `hfdl`, `hf-tec`, `mag` |
+| SuperDARN, where a station runs it | `smd watch superdarn` |
+| Timing | `smd timing`, `smd watch gpsdo` |
+| Station, uploads | `smd watch uploads` |
+| This machine, receivers | `smd watch radiod` |
+
+Digisonde, WWV/H, GNSS VTEC and GRAPE have no watch command, so their pages show a short table instead.
+
+**A new client gets this without a change to station-web.**  Each client already names its watch
+command in `deploy.toml`, under `[client_features.watch]`, and says which options it takes.  The text
+interface builds its Activity screen from that declaration, and the page can do the same.
+
+**What has to change in sigmond:** `smd watch` prints colored text for people.  The page needs the
+same rows as data, so each command gains `--json`: one line for each row.  The text and the data
+must come from the same code, or they will drift apart.
+
+**One run serves every reader.**  The station starts a watch when the first reader opens the page,
+shares it with the rest, and stops it a minute after the last one leaves.  A station with no readers
+does no extra work.
+
+`smd watch chirp` failed on both stations we tried on 2026-12-27.  v3.103 repairs it: every 30
+seconds it counts the echoes on each sweep.  chirp-recorder can't yet say which transmitter sent an
+echo, only which ones share that sweep, so the Chirps page names no single transmitter and draws no
+map.
+
+### The command beside the page
+
+Each display and each button shows the command that does the same thing.  Pick 20 meters and the
+first 5, and the line reads `smd watch psk --band 20m 5`.  A reader learns the terminal by using the
+page, and someone asking for help can say exactly what they saw.
+
+Two rules keep the line honest:
+
+1. The page builds the line from the same values it runs, so the two can't differ.
+2. A test runs every command we show through sigmond's own reader of commands, and fails on one that
+   doesn't exist.
 
 ### How a new client gets its page
 
@@ -143,8 +245,8 @@ A new client should bring its page along, with no change to station-web.  The co
 client declare its pages in `deploy.toml`.  Here is what stands behind that declaration.
 
 **The client writes a small summary file, and station-web draws it.**  Once a minute the client
-writes a file of at most about 200 KB: the facts for the sentence, the recent rows, one day of chart
-points, and the positions.  station-web knows how to draw a few standard things: a line, a set of
+writes a file of at most about 200 KB: the facts for the sentence, one day of chart points, and the
+positions.  The recent rows come from `smd watch`, so the file leaves them out.  station-web knows how to draw a few standard things: a line, a set of
 points on a map, a time-and-frequency grid, a table.
 
 ```toml
@@ -199,11 +301,18 @@ So mag-recorder can put the last 24 hours in its summary file as one-minute aver
 and station-web draws them.  The live page stays Dave Witten's and ContinuumLS's
 work, and changes inside it go to them.
 
-### Operate
+### This machine, and the buttons
 
-The console plan's Clients, Radio, Diagnose and System become four tabs here.  Lab joins them
-later.  Everyone may look; changing needs the sign-in the plan describes.  On a public site, the
-local network doesn't see this place at all.
+Everyone sees the same pages.  Signing in makes buttons appear on them, beside the facts they
+concern.  A client's buttons (Restart, Stop, Settings, Uploads, Logs, Remove) stand in part 5 of its own
+page, "Is it working?"  A problem's button stands beside it on Station.
+
+What belongs to no single client goes on one page, This machine: updates, adding a client, each
+radiod and its receiver, network, disk, CPU placement, backup, remote access, who has signed in, and
+the record of changes.  It has no tabs.  Each item folds open.
+
+A visitor who hasn't signed in can read This machine and finds no buttons there.  On a public site the
+local network sees neither the page nor the sign-in.
 
 ## One frame
 
@@ -259,16 +368,18 @@ Each step ships alone.
 2. **Station as one page.**
 3. **Science's front page and list,** with a basic page for every client from what sigmond knows.
 4. **Timing and WWV/H,** gathered from today's pages.
-5. **The summary file.**  The contract section first, then FT8 and FT4, then WSPR.  Those two prove it.
-6. **Magnetometer, HFDL and Chirps,** and MSK144 on the FT8 and FT4 page.
-7. **Docs with one search.**
-8. **Remove what nothing uses,** beginning with `/api/correlations`, after we check that no other
+5. **Activity.**  `--json` for `smd watch psk` and `wspr` first, then the rest, and the "Now" part of
+   each page.
+6. **The summary file.**  The contract section first, then FT8 and FT4, then WSPR.  Those two prove it.
+7. **Magnetometer, HFDL and Chirps,** and MSK144 on the FT8 and FT4 page.
+8. **Docs with one search.**
+9. **Remove what nothing uses,** beginning with `/api/correlations`, after we check that no other
    program calls it.
 
 Digisonde, HF-TEC and later clients bring their own pages when they have data to show.
 
-Listen and Operate arrive on their own schedules and find their places ready.  Operate still waits
-for the security trial on AC0G-B4.  None of this goes into v3.103, which is nearly built.
+Listen and the buttons arrive on their own schedules and find their places ready.  This machine
+starts as a page to read.  None of this goes into v3.103, which is nearly built.
 
 ## How we'll know it works
 
@@ -276,6 +387,8 @@ for the security trial on AC0G-B4.  None of this goes into v3.103, which is near
   bands are open, and when its data last reached the server.  We ask three people.
 - A made-up client with a declaration and a summary file gets a page, with no change to station-web.
 - A summary file that is missing, old or broken leaves a page that says so.
+- The page and the terminal show the same rows for the same command, side by side on one station.
+- Every command a page shows exists in that station's release.
 - Every old address leads to its content.
 - Each sentence has a test with good data, old data and no data.
 - FRC's click-to-listen and gmag-webui's live feed work inside the frame, on the local network and
@@ -294,7 +407,14 @@ for the security trial on AC0G-B4.  None of this goes into v3.103, which is near
 5. The layout as proposed here: the four groups and their names, the five-part page, and a summary
    file from each client.
 
+6. One set of pages for everyone; signing in adds the buttons.  Operate becomes one page, This
+   machine.
+7. Science opens with the Sun and the magnetic field.  "20 meters is open to Europe" belongs to
+   Listen.  Much of today's timing content moves to the new pages.
+8. `smd watch` and its options form the basis for showing a client's activity.  Pages show the
+   matching command.
+
 ## Still open
 
 - The summary file adds a section to the client contract.  Rob reviews that section before any
-  client writes one (step 5).  Steps 1 to 4 don't wait for it.
+  client writes one (step 6).  Steps 1 to 5 don't wait for it.
