@@ -154,6 +154,8 @@ def period(settings: Settings, name: str, now: Optional[datetime] = None) -> Dic
         v = _num(s)
         pts.append([round(datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp()),
                     None if v is None or not tier else round(v / 1e6, 7), tier])
-    return {"available": True, "start": (now - PERIODS[name]).timestamp(), "end": now.timestamp(),
+    held = [p[2] for p in pts if p[2]]
+    share = {t: held.count(t) / len(pts) for t in dict.fromkeys(held)}
+    return {"available": True, "share": share, "start": (now - PERIODS[name]).timestamp(), "end": now.timestamp(),
             "points": pts, "changes": h["transitions"][-50:],
             "n_changes": len(h["transitions"])}

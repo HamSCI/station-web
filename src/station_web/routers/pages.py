@@ -8,7 +8,7 @@ from station_web.config import config
 from station_web.errors import internal_error
 from station_web.security import same_origin
 from station_web.services import science_list, station_answer, station_summary, sun_answer
-from station_web.services import signals_answer, timing_answer, timing_authority, watch_rows
+from station_web.services import timing_answer, timing_authority, watch_rows
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/pages", tags=["pages"])
@@ -85,6 +85,13 @@ def timing_period(period: str):
 
 @router.get("/wwv")
 def wwv():
+    try:
+        # Reads the product database through hamsci-dsp, which a core-only
+        # station lacks; this router must load there all the same.
+        from station_web.services import signals_answer
+    except ImportError:
+        return {"sentence": {"state": "none", "text": "This station keeps no record of time stations."},
+                "age_s": None, "rows": [], "set_aside": 0, "here": None, "places": [], "wwvb": None}
     try:
         return signals_answer.answer(config)
     except Exception as e:

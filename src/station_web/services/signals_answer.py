@@ -37,7 +37,8 @@ COLUMNS = ("minute_boundary_utc", "station", "frequency_mhz", "snr_db", "clock_o
 ON_TIME_MS = 5.0
 CELL_S = 1800
 CELLS = 48
-#: A half hour's strength needs this many minutes behind it.
+#: A half hour counts, and has a strength, with this many minutes heard: over
+#: a day a stray minute can land on time by chance.
 CELL_MIN = 3
 #: "Arrives" means heard in this many of the last 60 minutes.
 NOW_MIN = 5
@@ -153,7 +154,8 @@ def answer(settings: Settings, now: Optional[datetime] = None) -> Dict[str, Any]
                 "station": s.name, "mhz": mhz, "now": len(hour) >= NOW_MIN,
                 "minutes": len(hour), "snr_db": round(median(g[1] for g in hour), 1) if hour else None,
                 "mode": max(set(modes), key=modes.count) if modes else None,
-                "last": max((g[0] for g in got), default=None),
+                "last": max((g[0] for g in got
+                             if len(cells[int((g[0] - first) // CELL_S)]) >= CELL_MIN), default=None),
                 "other": other.get((s.name, round(mhz, 3)), 0), "day": len(got),
                 "cells": [[round(median(cells[i]), 1), len(cells[i])]
                           if len(cells.get(i, ())) >= CELL_MIN else None for i in range(CELLS)]})

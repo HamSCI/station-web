@@ -90,6 +90,13 @@ def test_half_hours_need_three_minutes(settings, db):
     assert len(c) == 48 and c[47] is None and c[45] == [30.0, 5]
 
 
+def test_a_stray_minute_did_not_come_through(settings, db):
+    db.listen(10.0)
+    db("WWVH", 10.0, 300, n=1)
+    d, r = rows(settings)
+    assert r["WWVH", 10.0]["last"] is None and "WWVH hasn't come through" in d["sentence"]["detail"]
+
+
 def test_no_database(client):
     d = client.get("/api/pages/wwv").json()
     assert d["rows"] == [] and d["sentence"]["state"] == "none"

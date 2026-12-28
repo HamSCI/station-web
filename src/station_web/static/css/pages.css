@@ -73,6 +73,7 @@ pre{margin:14px 0 0;background:#0c0f11;color:#e8edf0;padding:14px;border-radius:
 .live{max-height:520px;overflow:auto;margin-top:12px}.live th{position:sticky;top:0;background:var(--bg)}
 .live td,.live th{white-space:nowrap;padding-right:20px}.live .num{text-align:right}
 /* Timing and WWV/H */
+.part{margin-top:40px}
 svg text.name{fill:var(--ink)}
 .readout{min-height:22px;margin-top:4px}
 .seg button{min-height:40px}
