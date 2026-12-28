@@ -11,20 +11,53 @@
     <script src="/static/vendor/marked.min.js"></script>
     <script src="/static/js/commands.js" defer></script>
     <style>
-        .cmd { margin: 16px 0; padding-top: 8px; border-top: 1px solid #334155; }
-        .cmd-path { font-family: 'Fira Code', 'Courier New', monospace; font-size: 15px; margin: 4px 0; }
-        .cmd-args { width: 100%; margin: 8px 0; }
+        summary { cursor: pointer; }
+        .cmd-program { padding: 0 16px; margin-bottom: 8px; }
+        .cmd-program > summary { padding: 12px 0; }
+        .cmd-program > summary .cmd-name { font-size: 16px; font-weight: 600; }
+        .cmd > summary { padding: 7px 0; }
+        .cmd { border-top: 1px solid #334155; }
+        /* One line a row: marker, name, what it does; an open row shows all of it. */
+        .cmd-program summary { display: flex; align-items: baseline; gap: 12px; list-style: none; }
+        .cmd-program summary::-webkit-details-marker { display: none; }
+        .cmd-program summary::before { content: '\25B8'; flex: none; width: 10px; color: var(--text-secondary); }
+        .cmd-program details[open] > summary::before, .cmd-program[open] > summary::before { content: '\25BE'; }
+        .cmd-program summary:hover .cmd-name { text-decoration: underline; }
+        .cmd-name { flex: none; min-width: 150px; font-family: 'Fira Code', 'Courier New', monospace; }
+        .cmd-help { flex: 1 1 auto; min-width: 0; font-size: 14px; color: var(--text-secondary);
+                    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        details[open] > summary > .cmd-help { white-space: normal; }
+        .cmd-count { flex: none; font-size: 13px; color: var(--text-secondary); }
+        .cmd > .cmd-body { margin-left: 4px; padding: 0 0 8px 18px; border-left: 2px solid #334155; }
+        .cmd-program > .cmd-body { padding-bottom: 12px; }
+        .cmd-own { padding-bottom: 8px; }
+        .cmd-path { font-family: 'Fira Code', 'Courier New', monospace; font-size: 14px; margin: 4px 0; }
+        .cmd-path a { color: inherit; text-decoration: none; }
+        .cmd-path a:hover { text-decoration: underline; }
+        .cmd-desc { font-size: 14px; color: var(--text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+        .cmd-args { width: 100%; margin: 8px 0; font-size: 14px; }
+        .cmd-args th { font-weight: 600; color: var(--text-secondary); }
         .cmd-args th, .cmd-args td { text-align: left; padding: 4px 8px; vertical-align: top; }
         .cmd-arg-name { font-family: 'Fira Code', 'Courier New', monospace; white-space: nowrap; }
-        .cmd-example { margin: 8px 0; padding: 4px 12px; background: rgba(30, 41, 59, 0.6); border-radius: 8px; }
+        .cmd-example { margin: 8px 0; padding: 4px 12px; background: rgba(30, 41, 59, 0.6); border-radius: 8px; font-size: 14px; }
         .cmd-example pre { overflow-x: auto; }
         .cmd-hits { list-style: none; padding: 0; margin: 8px 0; }
         .cmd-hit { padding: 3px 0; }
-        .cmd-kind { font-size: 12px; color: var(--text-secondary); margin-right: 6px; }
-        .cmd-stale { margin-left: 8px; }
-        .cmd-unavailable { margin: 8px 0; }
-        #cmd-search { width: 100%; max-width: 640px; padding: 8px 10px; font-size: 15px; }
         .cmd-hit a, .cmd-example a { color: #56B4E9; }
+        .cmd-docs, #cmd-status { margin-top: 8px; font-size: 14px; }
+        .cmd-closing { margin: 8px 0; font-size: 13px; color: var(--text-secondary); }
+        .cmd-unavailable { margin: 8px 0; }
+        .cmd-find { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+        #cmd-search { flex: 1 1 260px; max-width: 640px; padding: 8px 10px; font-size: 16px; }
+        @media (max-width: 700px) {
+            .cmd-program summary { flex-wrap: wrap; column-gap: 8px; row-gap: 2px; }
+            .cmd-name { min-width: 0; overflow-wrap: anywhere; flex: 0 1 auto; }
+            .cmd-program > summary .cmd-count { margin-left: auto; }
+            .cmd-help { flex: 1 0 100%; order: 1; padding-left: 18px; box-sizing: border-box; }
+            .cmd-help:empty { display: none; }
+            .cmd-arg-name { white-space: normal; overflow-wrap: anywhere; }
+            .cmd > .cmd-body { padding-left: 8px; }
+        }
     </style>
 </head>
 
@@ -39,9 +72,13 @@
         <div id="error-container" class="error-banner" style="display: none;"></div>
 
         <div class="card">
-            <label for="cmd-search" class="sp-note">Search commands and documentation headings</label><br>
-            <input type="search" id="cmd-search" autocomplete="off" placeholder="e.g. docs index">
-            <div id="cmd-results" role="status"></div>
+            <label for="cmd-search" class="sp-note">Type a word to find a command, or open a program below</label>
+            <div class="cmd-find">
+                <input type="search" id="cmd-search" autocomplete="off" placeholder="e.g. restart, or --json">
+                <button type="button" class="filter-btn" id="cmd-close">Close all</button>
+            </div>
+            <div id="cmd-status" role="status"></div>
+            <div id="cmd-results"></div>
             <div id="cmd-fresh">Loading...</div>
         </div>
 
