@@ -370,12 +370,13 @@
     /** One watch on the page.  The feed always runs `-v`; the controls choose
      *  from its rows here, by the command's own rules, so two readers can
      *  look at the same watch in two ways. */
-    function liveWatch(name) {
+    function liveWatch(name, titled) {
         const host = el('section', { cls: 'watch' });
+        const title = el('h3');
         const controls = el('div', { cls: 'picks' });
         const body = el('div', null, el('p', { cls: 'dim', text: 'Asking the station...' }));
         const command = el('div');
-        host.append(controls, body, command);
+        host.append(...(titled ? [title] : []), controls, body, command);
         let blocks = [];
         let info = null;
         let asked = Date.now();
@@ -446,7 +447,7 @@
             const alert = mine[0].alert;
             if (alert) kids.push(el('p', { cls: 'warn', text: alert }));
             const latest = mine[0];
-            kids.push(el('p', { cls: 'latest' }, el('b', { text: `${latest.time} UTC` }),
+            kids.push(el('p', { cls: 'latest' }, el('b', { text: `${latest.time.replace(/,/g, ', ')} UTC` }),
                 el('span', { text: `  ${counts(latest)}` })));
             const bands = Object.entries(latest.bands || {});
             if (bands.length && !pick.band) {
@@ -464,7 +465,10 @@
                 kids.push(rows.length ? liveTable(rows)
                     : el('p', { cls: 'dim', text: pick.band ? `Nothing on ${pick.band} in these minutes.`
                         : 'Nothing heard in these minutes.' }));
-                if (rows.length && left) kids.push(el('p', { cls: 'note', text: `${left} more not shown.` }));
+                if (rows.length && left) {
+                    kids.push(el('p', { cls: 'note', text: `${left} more came in the same minutes.${
+                        pick.n === 'all' ? '' : '  "Everything" shows them.'}` }));
+                }
             }
             if (mine.length > 1) {
                 kids.push(fold(`earlier-${name}`, 'Counts before this', `${mine.length - 1} ${mine.length === 2 ? 'line' : 'lines'}`,
@@ -490,6 +494,7 @@
             }
             const first = !info;
             info = d;
+            title.textContent = d.title;
             if (d.state === 'off') {
                 say('This station has no live feed yet.  A terminal shows the same rows.');
                 command.replaceChildren(cli(d.command));
@@ -531,13 +536,14 @@
         const names = p.watch.map(c => /^smd watch (wspr|psk|meteor|chirp|hfdl|mag)$/.exec(c)).filter(Boolean).map(m => m[1]);
         const rest = p.watch.filter(c => !names.some(n => c === `smd watch ${n}`));
         livePart = el('div', null, p.watch.length ? el('h2', { text: 'Now', attr: { style: 'margin-top:32px' } }) : null,
-            ...names.map(liveWatch), ...rest.map(cli));
+            ...names.map(n => liveWatch(n, names.length > 1)), ...rest.map(cli));
         $('main').replaceChildren(above, livePart, below);
     }
 
     function clientPage(p, d) {
         const kids = [el('h1', { text: p.title }), el('p', { cls: 'age', text: p.question }),
-            el('p', { attr: { style: 'margin-top:20px;font-size:20px' }, text: p.say.text })];
+            p.say.text === p.question ? null
+                : el('p', { attr: { style: 'margin-top:20px;font-size:20px' }, text: p.say.text })];
         if (p.links.length) {
             kids.push(el('h2', { text: 'Charts', attr: { style: 'margin-top:32px' } }),
                 el('ul', { cls: 'fold-list' }, ...p.links.map(([t, h]) => el('li', null, link(h, t)))));
