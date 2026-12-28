@@ -8,7 +8,7 @@ from station_web.config import config
 from station_web.errors import internal_error
 from station_web.security import same_origin
 from station_web.services import science_list, station_answer, station_summary, sun_answer
-from station_web.services import timing_authority, watch_rows
+from station_web.services import signals_answer, timing_answer, timing_authority, watch_rows
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/pages", tags=["pages"])
@@ -63,6 +63,32 @@ def watch(name: str, request: Request, since: float = 0.0):
         return watch_rows.watch_rows(config, name, since)
     except Exception as e:
         raise internal_error(logger, "live rows", e)
+
+
+@router.get("/timing")
+def timing():
+    try:
+        return timing_answer.answer(config)
+    except Exception as e:
+        raise internal_error(logger, "timing answer", e)
+
+
+@router.get("/timing/{period}")
+def timing_period(period: str):
+    if period not in timing_answer.PERIODS:
+        raise HTTPException(status_code=404, detail="no such period")
+    try:
+        return timing_answer.period(config, period)
+    except Exception as e:
+        raise internal_error(logger, "timing over a period", e)
+
+
+@router.get("/wwv")
+def wwv():
+    try:
+        return signals_answer.answer(config)
+    except Exception as e:
+        raise internal_error(logger, "time station answer", e)
 
 
 @router.get("/frames")

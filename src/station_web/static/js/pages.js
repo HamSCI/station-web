@@ -519,11 +519,258 @@
         return host;
     }
 
+    // ── Timing ──────────────────────────────────────────────────────────
+    /** "0.99 ms", "4.0 µs", "33 ns": three figures at most, in the unit that reads best. */
+    function span(ms) {
+        if (ms === null || ms === undefined) return 'not known';
+        const a = Math.abs(ms);
+        const [v, u] = a >= 1000 ? [ms / 1000, 's'] : a >= 1 ? [ms, 'ms'] : a >= 0.001 ? [ms * 1000, 'µs'] : [ms * 1e6, 'ns'];
+        return `${v.toFixed(Math.abs(v) >= 10 || v === 0 ? 0 : 1).replace('-', '\u2212')} ${u}`;
+    }
+
+    /** Each clock's bar: where it puts the time, and twice its stated doubt. */
+    function clockChart(rows) {
+        const W = 800, L = 60, R = 16, ROW = 46, H = rows.length * ROW + 34;
+        const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img',
+                               'aria-label': 'Where each clock puts the time, with its doubt' });
+        const far = Math.max(...rows.map(r => Math.abs(r.offset_ms) + 2 * r.sigma_ms)) * 1.08;
+        const step = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]
+            .find(v => far / v <= 4) || far / 4;
+        const x = v => L + (v / far + 1) / 2 * (W - L - R);
+        for (let k = -Math.floor(far / step); k <= far / step; k++) {
+            s.append(svg('line', { x1: x(k * step), x2: x(k * step), y1: 6, y2: H - 26,
+                                   stroke: k ? 'var(--rule)' : 'var(--dim)' }),
+                     svg('text', { x: x(k * step), y: H - 6, 'text-anchor': 'middle' },
+                         k ? `${k > 0 ? '+' : ''}${span(k * step)}` : '0'));
+        }
+        rows.forEach((r, i) => {
+            const y = 8 + i * ROW + ROW / 2 - 4, half = 2 * r.sigma_ms;
+            const a = x(r.offset_ms - half), b = x(r.offset_ms + half);
+            const g = svg('g', {});
+            g.append(svg('title', {}, `${r.tier}: ${span(r.offset_ms)}, give or take ${span(half)}`),
+                svg('rect', { x: 0, y: y - ROW / 2, width: W, height: ROW, fill: 'transparent' }),
+                svg('text', { x: 4, y: y + 5, class: 'name' }, r.tier),
+                svg('rect', { x: Math.min(a, x(r.offset_ms) - 1.5), y: y - 7, width: Math.max(3, b - a), height: 14, rx: 4,
+                    fill: r.role === 'in use' ? 'var(--ok)' : 'var(--blue)', 'fill-opacity': b - a < 8 ? 1 : 0.45 }),
+                svg('circle', { cx: x(r.offset_ms), cy: y, r: 5, stroke: 'var(--bg)', 'stroke-width': 2,
+                    fill: r.role === 'in use' ? 'var(--ok)' : 'var(--blue)' }));
+            s.append(g);
+        });
+        return s;
+    }
+
+    /** The doubt over a period, on a log scale: it runs from microseconds to
+     *  milliseconds when the clock in use changes. */
+    function doubtChart(d, say) {
+        const W = 800, H = 230, L = 62, R = 12, T = 22, B = 26;
+        const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'How far off our times could be, over the period' });
+        const pts = d.points.filter(p => p[1] > 0);
+        const lo = Math.floor(Math.log10(Math.min(...pts.map(p => p[1]))) - 0.05);
+        const hi = Math.max(lo + 1, Math.ceil(Math.log10(Math.max(...pts.map(p => p[1]))) + 0.05));
+        const x = t => L + (t - d.start) / (d.end - d.start) * (W - L - R);
+        const y = v => T + (hi - Math.log10(v)) / (hi - lo) * (H - T - B);
+        for (let k = lo; k <= hi; k++) {
+            s.append(svg('line', { x1: L, x2: W - R, y1: y(10 ** k), y2: y(10 ** k), stroke: 'var(--rule)' }),
+                     svg('text', { x: 0, y: y(10 ** k) + 4 }, span(10 ** k).replace('.0', '')));
+        }
+        const hours = (d.end - d.start) / 3600;
+        const tick = hours <= 6 ? 3600 : hours <= 24 ? 10800 : 86400;
+        for (let t = Math.ceil(d.start / tick) * tick; t <= d.end; t += tick) {
+            if (x(t) > W - 40) break;
+            s.append(svg('text', { x: x(t), y: H - 6 }, tick < 86400 ? hhmm(t) : new Date(t * 1000).toISOString().slice(5, 10)));
+        }
+        const gap = Math.max(300, 3 * (d.end - d.start) / 1500);
+        let path = '', before = null, shown = -99;
+        d.points.forEach(p => {
+            if (!(p[1] > 0)) { before = null; return; }
+            const cut = !before || p[0] - before[0] > gap;
+            if (!before || before[2] !== p[2]) {
+                if (x(p[0]) - shown > 34) {                 // name the clock where it takes over
+                    s.append(svg('text', { x: x(p[0]) + 3, y: 13, class: 'name' }, p[2]));
+                    shown = x(p[0]);
+                }
+                if (!cut) s.append(svg('line', { x1: x(p[0]), x2: x(p[0]), y1: 4, y2: H - B, stroke: 'var(--dim)', 'stroke-dasharray': '2 4' }));
+            }
+            path += `${cut ? 'M' : 'L'}${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`;
+            before = p;
+        });
+        s.append(svg('path', { d: path, fill: 'none', stroke: 'var(--blue)', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+        const hair = svg('line', { y1: T, y2: H - B, stroke: 'var(--ink)', visibility: 'hidden' });
+        s.append(hair);
+        s.addEventListener('pointermove', ev => {
+            const box = s.getBoundingClientRect();
+            const t = d.start + ((ev.clientX - box.left) / box.width * W - L) / (W - L - R) * (d.end - d.start);
+            const p = pts.reduce((a, b) => (Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a));
+            hair.setAttribute('x1', x(p[0])); hair.setAttribute('x2', x(p[0]));
+            hair.setAttribute('visibility', 'visible');
+            say(`${new Date(p[0] * 1000).toISOString().slice(5, 16).replace('T', ' ')} UTC: ${p[2]}, could be off by ${span(p[1])}`);
+        });
+        s.addEventListener('pointerleave', () => { hair.setAttribute('visibility', 'hidden'); say(''); });
+        return s;
+    }
+
+    /** The period keeps its place while the page around it redraws. */
+    function periodPart() {
+        const body = el('div'), note = el('p', { cls: 'note readout' });
+        let period = '24h';
+        const buttons = [['6h', '6 hours'], ['24h', '24 hours'], ['7d', '7 days']].map(([k, t]) => {
+            const b = el('button', { text: t, attr: { type: 'button', 'aria-pressed': String(k === period) } });
+            b.addEventListener('click', () => {
+                period = k;
+                buttons.forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+                load();
+            });
+            return b;
+        });
+        async function load() {
+            const want = period;
+            let d;
+            try { d = await getJSON(`/api/pages/timing/${want}`); } catch (e) { d = { points: [], reason: e.message }; }
+            if (want !== period) return;
+            if (d.points.filter(p => p[1] > 0).length < 2) {
+                body.replaceChildren(el('p', { cls: 'dim', text: `No record of this period.  ${d.reason || ''}` }));
+                return;
+            }
+            const say = d.changes.map(c => [`${c.time.slice(5, 16).replace('T', ' ')}`, c.from || 'none', c.to || 'none']).reverse();
+            body.replaceChildren(doubtChart(d, t => { note.textContent = t; }), note,
+                fold('changes', 'Changes of clock', d.n_changes ? String(d.n_changes) : 'none',
+                    say.length ? table(['When, UTC', 'From', 'To'], say) : el('p', { text: 'The same clock held all through.' })));
+        }
+        load();
+        setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+        return el('section', { cls: 'part' }, el('h2', { text: 'How far off could we be?' }),
+            el('p', { cls: 'age', text: 'The receiver counts samples, and one pinned sample ties that count to UTC.  The line shows how far off the tie could be.  T6, T4 and so on name the clock in use.' }),
+            el('div', { cls: 'seg', attr: { role: 'group', 'aria-label': 'Period', style: 'margin-top:16px' } }, ...buttons), body);
+    }
+
+    function timingPage(p, d, t) {
+        const s = t.sentence, kids = [el('h1', { text: s.text })];
+        kids.push(el('p', { cls: 'age', text: [s.detail, s.state === 'ok' ? `Reported ${ago(t.age_s)}.` : '',
+            s.since ? `This clock took over on ${s.since.slice(0, 10)} at ${s.since.slice(11, 16)} UTC.` : '',
+            t.doubt].filter(Boolean).join('  ') }));
+        t.flags.forEach(f => kids.push(el('p', { cls: 'warn', text: `${f}.` })));
+        const bars = t.clocks.filter(c => c.offset_ms !== null && c.sigma_ms);
+        kids.push(el('h2', { text: 'Do the clocks agree?', attr: { style: 'margin-top:32px' } }),
+            el('p', { cls: t.agreement.state === 'attention' ? 'warn' : '', attr: { style: 'margin-top:10px;font-size:20px' }, text: t.agreement.text }));
+        if (bars.length > 1) {
+            kids.push(el('p', { cls: 'note', attr: { style: 'margin-top:6px' },
+                text: 'Each bar shows where one clock puts the time, against the one in use, and reaches twice its stated doubt each way.  Bars that don\'t touch disagree.' }), clockChart(bars));
+        }
+        if (t.clocks.length) {
+            kids.push(table(['Clock', 'What it is', 'Offset', 'Doubt', 'Role', 'How we compare it'], t.clocks.map(c =>
+                [c.tier, c.name, c.role === 'in use' ? '0' : span(c.offset_ms), span(c.sigma_ms), c.role, c.how])),
+                el('p', { cls: 'note', attr: { style: 'margin-top:10px' }, text: 'A witness never sets the time.  It tells us when the clock in use goes wrong.' }),
+                cli('smd timing'));
+        }
+        const below = [el('h2', { text: 'More' })];
+        const pc = t.computer;
+        if (pc.verdict) {
+            below.push(fold('computer', 'The computer\'s clock', pc.verdict === 'ok' ? 'fine' : pc.verdict,
+                el('p', { text: `${String(pc.reason || '').replace(/^./, c => c.toUpperCase())}.  No recording depends on this clock: every sample gets its time from the receiver\'s own count.` }),
+                table(['Compared with', 'Offset', 'Allowed'], pc.witnesses.map(w => [w.name,
+                    w.unit === 'ms' ? span(w.value) : `${w.value} ${w.unit}`, w.unit === 'ms' ? span(w.bound) : `${w.bound} ${w.unit}`]))));
+        }
+        below.push(fold('radio', 'Time from radio alone', t.radio.stations.length ? `from ${t.radio.stations.join(', ')}` : 'nothing right now',
+            el('p', { text: 'With no GPS at all, this station would take its time from the ticks of WWV, WWVH and BPM.  It works that out all day, uses it for nothing, and compares it with the clock in use.  The row for T3 above shows the result.' }),
+            el('p', { attr: { style: 'margin-top:10px' }, text: 'The older page also draws a "calibrated" radio time.  That one is steered toward zero, so it says how steady the ticks are, and never whether they are right.' })),
+            fold('budget', 'Budget', t.budget ? 'published' : 'not published yet',
+                el('p', { text: 'Every correction, and what each adds to the doubt.  The timing program doesn\'t publish these yet, so this page shows none.' })),
+            fold('older', 'The older page', 'until this page holds all it does', el('ul', { cls: 'fold-list' },
+                ...p.links.map(([h, u]) => el('li', null, link(u, h))))));
+        return [el('div', null, ...kids), el('div', null, ...below, ...working(p, d))];
+    }
+
+    // ── WWV/H ───────────────────────────────────────────────────────────
+    // One hue, dark for weak and light for strong (checked for a dark page).
+    const LEVELS = [[30, '#cce3fd', '30 dB and up'], [25, '#84b9f3', '25 to 30'], [20, '#338ced', '20 to 25'],
+                    [15, '#2370cd', '15 to 20'], [-99, '#1757ac', 'under 15']];
+
+    function dayChart(w) {
+        const W = 800, L = 104, R = 4, ROW = 24, T = 4, H = T + w.rows.length * ROW + 24;
+        const n = w.rows[0].cells.length, cw = (W - L - R) / n;
+        const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'When each broadcast came through, and how strong, by half hour' });
+        w.rows.forEach((r, i) => {
+            const y = T + i * ROW;
+            s.append(svg('text', { x: 0, y: y + 16, class: 'name' }, `${r.station} ${r.mhz}`));
+            r.cells.forEach((c, j) => {
+                const box = svg('rect', { x: L + j * cw + 1, y: y + 1, width: cw - 2, height: ROW - 2, rx: 2,
+                    fill: c ? LEVELS.find(v => c[0] >= v[0])[1] : 'var(--panel)' });
+                box.append(svg('title', {}, `${r.station} ${r.mhz} MHz, ${hhmm(w.start + j * w.cell_s)} UTC: ${
+                    c ? `${c[0].toFixed(0)} dB, heard in ${c[1]} of 30 minutes` : 'not heard'}`));
+                s.append(box);
+            });
+        });
+        for (let j = 0; j < n; j++) {
+            const t = w.start + j * w.cell_s;
+            if (t % 10800 === 0 && j < n - 2) s.append(svg('text', { x: L + j * cw, y: H - 5 }, hhmm(t)));
+        }
+        const key = el('p', { cls: 'key' }, ...LEVELS.slice().reverse().map(([, c, t]) =>
+            el('span', null, el('i', { attr: { style: `background:${c}` } }), t)),
+            el('span', null, el('i', { attr: { style: 'background:var(--panel);outline:1px solid var(--rule)' } }), 'not heard'));
+        return el('div', { cls: 'scroll' }, el('div', { cls: 'daychart' }, s), key);
+    }
+
+    let land = null;
+    /** The world as seen from the station: distance and direction from the middle read true. */
+    function mapChart(here, places) {
+        const R = 180, D = Math.PI / 180, la0 = here.lat * D, lo0 = here.lon * D;
+        const at = (lat, lon) => {
+            const a = lat * D, o = lon * D - lo0;
+            const c = Math.acos(Math.min(1, Math.max(-1, Math.sin(la0) * Math.sin(a) + Math.cos(la0) * Math.cos(a) * Math.cos(o))));
+            const q = c < 1e-6 ? 1 : c / Math.sin(c);
+            return [R * q * Math.cos(a) * Math.sin(o) / Math.PI,
+                    -R * q * (Math.cos(la0) * Math.sin(a) - Math.sin(la0) * Math.cos(a) * Math.cos(o)) / Math.PI];
+        };
+        const s = svg('svg', { viewBox: '-190 -190 380 380', role: 'img', 'aria-label': 'Map centered on this station, with each time station' });
+        const ring = r => r.reduce((p, v, i) => (i % 2 ? p : `${p}${i ? 'L' : 'M'}${at(r[i + 1], v).map(n => n.toFixed(1)).join(' ')}`), '') + 'Z';
+        s.append(svg('circle', { r: R, fill: 'var(--sea)', stroke: 'var(--rule)' }),
+                 svg('path', { d: (land || []).map(ring).join(''), fill: 'var(--land)' }),
+                 svg('circle', { r: 3, fill: 'var(--ink)' }));
+        places.forEach(p => {
+            const [x, y] = at(p.lat, p.lon), left = x > 100;
+            const c = p.now ? 'var(--ok)' : 'var(--dim)';
+            s.append(svg('line', { x1: 0, y1: 0, x2: x, y2: y, stroke: c, 'stroke-width': 1.5, 'stroke-dasharray': p.now ? 'none' : '3 4' }),
+                     svg('circle', { cx: x, cy: y, r: 5, fill: c, stroke: 'var(--sea)', 'stroke-width': 2 }),
+                     svg('text', { x: x + (left ? -9 : 9), y: y + 4, class: 'name', 'text-anchor': left ? 'end' : 'start' },
+                         `${p.name}${p.now ? '' : ', quiet'}`));
+        });
+        return s;
+    }
+
+    function wwvPage(p, d, w) {
+        const kids = [el('h1', { text: w.sentence.text })];
+        kids.push(el('p', { cls: 'age', text: [w.sentence.detail, w.age_s === null ? '' : `The recorder last listened ${ago(w.age_s)}.`]
+            .filter(Boolean).join('  ') }));
+        if (w.rows.length) {
+            kids.push(el('h2', { text: 'The last 24 hours', attr: { style: 'margin-top:32px' } }),
+                el('p', { cls: 'note', attr: { style: 'margin:6px 0 12px' }, text: 'One row for each broadcast, in MHz, and one box for each half hour, UTC.  The lighter the box, the stronger the signal.' }),
+                dayChart(w));
+            const near = w.rows.filter(r => r.minutes || r.last);
+            const right = w.here ? el('div', null, el('h2', { text: 'Where' }), mapChart(w.here, w.places)) : null;
+            kids.push(el('div', { cls: 'two', attr: { style: 'margin-top:32px' } },
+                el('div', null, el('h2', { text: 'The last hour' }), table(['Broadcast', 'Heard', 'Strength', 'Path'], near.map(r =>
+                    [`${r.station} ${r.mhz} MHz`, r.minutes ? `${r.minutes} minutes` : `last at ${hhmm(r.last)}`,
+                     r.snr_db === null ? '' : `${r.snr_db.toFixed(0)} dB`, r.mode || ''])),
+                    w.wwvb ? el('p', { attr: { style: 'margin-top:14px' }, text: w.wwvb }) : null), right));
+        }
+        const below = [el('h2', { text: 'More' }),
+            fold('decide', 'What counts as heard', w.set_aside ? `${w.set_aside} minutes set aside` : 'nothing set aside',
+                el('p', { text: `A minute counts when the station\'s tick arrives within ${w.on_time_ms} ms of the moment its path calls for.` }),
+                w.set_aside ? el('p', { attr: { style: 'margin-top:10px' }, text: 'The rest carried a station\'s name and came at the wrong time.  Most often that is a strong WWV leaking into the filter for WWVH\'s tone.' }) : null,
+                w.set_aside ? table(['Broadcast', 'Heard', 'Set aside'], w.rows.filter(r => r.other).map(r =>
+                    [`${r.station} ${r.mhz} MHz`, `${r.day} minutes`, `${r.other} minutes`])) : null),
+            fold('older', 'The older pages', 'until this page holds all they do', el('ul', { cls: 'fold-list' },
+                ...p.links.map(([h, u]) => el('li', null, link(u, h)))))];
+        return [el('div', null, ...kids), el('div', null, ...below, ...working(p, d))];
+    }
+
+    const OWN = { timing: timingPage, wwv: wwvPage };
+
     /** The parts of a client's page that redraw each minute, and between
      *  them the live rows, which keep their own time. */
     let livePart = null;
-    function drawClient(p, d) {
-        const [above, below] = clientPage(p, d);
+    function drawClient(p, d, own) {
+        const [above, below] = own ? OWN[p.key](p, d, own) : clientPage(p, d);
         if (livePart) {
             if (livePart.parentNode) {
                 livePart.previousSibling.replaceWith(above);
@@ -535,7 +782,7 @@
         }
         const names = p.watch.map(c => /^smd watch (wspr|psk|meteor|chirp|hfdl|mag)$/.exec(c)).filter(Boolean).map(m => m[1]);
         const rest = p.watch.filter(c => !names.some(n => c === `smd watch ${n}`));
-        livePart = el('div', null, p.watch.length ? el('h2', { text: 'Now', attr: { style: 'margin-top:32px' } }) : null,
+        livePart = p.key === 'timing' ? periodPart() : own ? el('div') : el('div', null, p.watch.length ? el('h2', { text: 'Now', attr: { style: 'margin-top:32px' } }) : null,
             ...names.map(n => liveWatch(n, names.length > 1)), ...rest.map(cli));
         $('main').replaceChildren(above, livePart, below);
     }
@@ -548,6 +795,10 @@
             kids.push(el('h2', { text: 'Charts', attr: { style: 'margin-top:32px' } }),
                 el('ul', { cls: 'fold-list' }, ...p.links.map(([t, h]) => el('li', null, link(h, t)))));
         }
+        return [el('div', null, ...kids), el('div', null, ...working(p, d))];
+    }
+
+    function working(p, d) {
         const below = [];
         below.push(el('h2', { text: 'Is it working?', attr: { style: 'margin-top:32px' } }),
             el('p', { cls: 'dim', text: checkAge(d).replace('lines', 'facts') }));
@@ -556,22 +807,24 @@
             c.held === null ? 'no record' : bytes(c.held),
             c.version || 'unknown']);
         below.push(table(['Program', 'Last check', 'Holds', 'Version'], rows));
-        return [el('div', null, ...kids), el('div', null, ...below)];
+        return below;
     }
 
     async function drawScience() {
         let d;
         try {
-            const [list, sun] = await Promise.all([getJSON('/api/pages/science'),
-                key ? null : getJSON('/api/pages/sun')]);
-            d = { list, sun };
+            const [list, sun, own, ground] = await Promise.all([getJSON('/api/pages/science'),
+                key ? null : getJSON('/api/pages/sun'), OWN[key] ? getJSON(`/api/pages/${key}`) : null,
+                key === 'wwv' && !land ? getJSON('/static/land.json').catch(() => null) : land]);
+            land = ground;
+            d = { list, sun, own };
         } catch (e) { failed($('main'), e); return false; }
         identity(d.list.identity);
         sidebar(d.list.groups);
         if (key) {
             const p = d.list.groups.flatMap(g => g.pages).find(q => q.key === key);
             if (p) document.title = `${p.title} - station-web`;
-            if (p) drawClient(p, d.list);
+            if (p) drawClient(p, d.list, d.own);
             else $('main').replaceChildren(el('p', { text: 'This station doesn\'t run the program behind this page.' }));
         } else {
             $('main').replaceChildren(sunPart(d.sun), overview(d.list));
