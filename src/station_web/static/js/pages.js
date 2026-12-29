@@ -840,6 +840,126 @@
                 el('p', { attr: { style: 'margin-top:10px' }, text: `The strength compares the carrier with the noise in ${b.snr_bandwidth_hz} Hz, because the decoder averages 0.14 seconds of each second.  For the noise in 1 Hz (C/N0, in dB-Hz), add ${(10 * Math.log10(b.snr_bandwidth_hz)).toFixed(1)} dB.  The estimate stops at 40 dB.` })));
     }
 
+    /** WWVB's phase above its strength, on one time scale, with the nights
+     *  shaded.  A new count never joins the one before it. */
+    function phaseChart(d, W, say) {
+        const L = 46, R = 12, T = 8, P = 220, GAP = 34, Q = 90, H = T + P + GAP + Q + 26;
+        const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'WWVB\'s phase and strength over the period' });
+        const x = t => L + (t - d.start) / (d.end - d.start) * (W - L - R);
+        d.dark.forEach(([a, b]) => [[T, P], [T + P + GAP, Q]].forEach(([top, h]) =>
+            s.append(svg('rect', { x: x(a), y: top, width: Math.max(0, x(b) - x(a)), height: h, fill: 'var(--land)', 'fill-opacity': 0.3 }))));
+        const panel = (k, top, h, least, signed) => {
+            const seen = d.points.map(p => p[k]).filter(v => v !== null);
+            let lo = Math.min(...seen), hi = Math.max(...seen);
+            const pad = Math.max((least - (hi - lo)) / 2, (hi - lo) * 0.05);
+            lo -= pad; hi += pad;
+            const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find(v => (hi - lo) / v <= h / 36) || (hi - lo) / 4;
+            const y = v => top + (hi - v) / (hi - lo) * h;
+            for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+                s.append(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: signed && v === 0 ? 'var(--dim)' : 'var(--rule)' }),
+                         svg('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, `${signed && v > 0 ? '+' : ''}${v}`));
+            }
+            return y;
+        };
+        const yp = panel(1, T, P, 2, true);
+        const some = d.points.some(p => p[2] !== null);
+        const yq = some ? panel(2, T + P + GAP, Q, 6, false) : null;
+        if (some) s.append(svg('text', { x: L, y: T + P + GAP - 10, class: 'name' }, 'Strength, dB'));
+        const hours = (d.end - d.start) / 3600;
+        const tick = (hours <= 6 ? 3600 : hours <= 24 ? 10800 : 86400) * (W < 500 ? 2 : 1);
+        for (let t = Math.ceil(d.start / tick) * tick; t <= d.end; t += tick) {
+            if (x(t) > W - 40) break;
+            s.append(svg('text', { x: x(t), y: H - 6 }, tick < 80000 ? hhmm(t) : new Date(t * 1000).toISOString().slice(5, 10)));
+        }
+        let clear = '', weak = '', level = '', before = null;
+        d.points.forEach((p, i) => {
+            const on = before && before[4] === p[4], at = q => `${x(q[0]).toFixed(1)} ${yp(q[1]).toFixed(1)}`;
+            if (before && !on) s.append(svg('line', { x1: x(p[0]), x2: x(p[0]), y1: T, y2: T + P, stroke: 'var(--dim)', 'stroke-dasharray': '2 4' }));
+            const alone = !on && (!d.points[i + 1] || d.points[i + 1][4] !== p[4]);
+            // A step to or from a weak reading is weak.
+            const seg = on ? `M${at(before)}L${at(p)}` : alone ? `M${at(p)}h0.1` : '';
+            if (p[3] || (on && before[3])) weak += seg; else clear += seg;
+            if (some && p[2] !== null) {
+                const near = before && before[2] !== null && p[0] - before[0] <= Math.max(120, 3 * hours * 3600 / 1000);
+                level += `${near ? 'L' : 'M'}${x(p[0]).toFixed(1)} ${yq(p[2]).toFixed(1)}`;
+            }
+            before = p;
+        });
+        const line = (path, colour, more) => path && s.append(svg('path', { d: path, fill: 'none', stroke: colour, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', ...more }));
+        line(weak, 'var(--warn)');
+        line(clear, 'var(--blue)');
+        line(level, 'var(--blue)');
+        const hair = svg('line', { y1: T, y2: H - 26, stroke: 'var(--ink)', visibility: 'hidden' });
+        s.append(hair);
+        s.addEventListener('pointermove', ev => {
+            const box = s.getBoundingClientRect();
+            const t = d.start + ((ev.clientX - box.left) / box.width * W - L) / (W - L - R) * (d.end - d.start);
+            const p = d.points.reduce((a, b) => (Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a));
+            hair.setAttribute('x1', x(p[0])); hair.setAttribute('x2', x(p[0]));
+            hair.setAttribute('visibility', 'visible');
+            say(`${new Date(p[0] * 1000).toISOString().slice(5, 16).replace('T', ' ')} UTC: ${early(p[1])}${p[2] === null ? '' : `, ${p[2].toFixed(1)} dB`}${p[3] ? ', weak' : ''}`);
+        });
+        s.addEventListener('pointerleave', () => { hair.setAttribute('visibility', 'hidden'); say(''); });
+        return s;
+    }
+
+    function early(us) { return Math.abs(us) < 0.05 ? 'no change' : `${Math.abs(us).toFixed(1)} µs ${us > 0 ? 'earlier' : 'later'}`; }
+
+    /** Like periodPart, this keeps its place while the page redraws.  It
+     *  stays out of sight where hf-timestd keeps no phase record. */
+    function phasePart() {
+        const body = el('div'), note = el('p', { cls: 'note readout' });
+        let period = '24h';
+        const buttons = [['6h', '6 hours'], ['24h', '24 hours'], ['7d', '7 days']].map(([k, t]) => {
+            const b = el('button', { text: t, attr: { type: 'button', 'aria-pressed': String(k === period) } });
+            b.addEventListener('click', () => {
+                period = k;
+                buttons.forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+                load();
+            });
+            return b;
+        });
+        const part = el('section', { cls: 'part', attr: { id: 'wwvb-phase' } }, el('h2', { text: 'Is WWVB\'s path changing?' }),
+            el('p', { cls: 'age', text: 'WWVB\'s signal bounces off the lower edge of the ionosphere.  When that edge comes down, the trip gets shorter and the signal arrives earlier.  We see it in the phase of the 60 kHz carrier, to about a tenth of a microsecond.' }),
+            el('div', { cls: 'seg', attr: { role: 'group', 'aria-label': 'Period', style: 'margin-top:16px' } }, ...buttons), body);
+        part.hidden = true;
+        async function load() {
+            const want = period;
+            let d;
+            try { d = await getJSON(`/api/pages/wwvb-phase/${want}`); } catch (e) { d = { kept: !part.hidden, points: [], reason: e.message }; }
+            if (want !== period) return;
+            part.hidden = !d.kept;
+            if (d.points.length < 2) {
+                body.replaceChildren(el('p', { cls: 'dim', text: `No record of this period.  ${d.reason || ''}` }));
+                return;
+            }
+            const box = style => el('i', { attr: { style } });
+            const key = el('p', { cls: 'key' }, el('span', null, box('background:var(--blue);height:3px'), 'clear'),
+                d.points.some(p => p[3]) ? el('span', null, box('background:var(--warn);height:3px'), 'weak: could be 8.3 µs off') : null,
+                d.counts > 1 ? el('span', null, box('border-left:1px dashed var(--dim);border-radius:0;width:1px'), 'the count started over, from zero') : null,
+                d.dark.length ? el('span', null, box('background:var(--land);opacity:.6'), 'night here or at Fort Collins; darker, both') : null);
+            const every = { '6h': 1800, '24h': 3600, '7d': 21600 }[want], rows = [];
+            d.points.forEach(p => {
+                const slot = Math.floor(p[0] / every);
+                if (rows.length && rows[rows.length - 1].slot === slot) return;
+                rows.push({ slot, row: [new Date(p[0] * 1000).toISOString().slice(5, 16).replace('T', ' '), early(p[1]), p[2] === null ? '' : `${p[2].toFixed(1)} dB`, p[3] ? 'weak' : '', hhmm(p[4])] });
+            });
+            body.replaceChildren(...[el('p', { attr: { style: 'margin:12px 0 4px' }, text: d.text }),
+                d.gps ? el('p', { cls: 'warn', text: d.gps }) : null,
+                el('h3', { text: 'Arrival, µs earlier (+) or later', attr: { style: 'margin:14px 0 6px' } }),
+                phaseChart(d, body.clientWidth || chartWidth(), t => { note.textContent = t; }), key, note,
+                fold('phase-how', 'How to read this', '',
+                    el('p', { text: 'We count the carrier\'s cycles, 60,000 each second.  The count says how the trip changes and never how long it takes, so each count starts from zero.' }),
+                    el('p', { attr: { style: 'margin-top:10px' }, text: 'WWVB sends its code by turning the carrier over, half a cycle.  We take that out, and it leaves one doubt: in heavy noise a reading can land half a cycle off, 8.3 µs.' }),
+                    el('p', { attr: { style: 'margin-top:10px' }, text: 'A count ends when the receiver restarts, when readings stop for more than a minute, or when noise hides it.  Nothing tells us how two counts line up.  The strength is measured against the receiver\'s full scale.' })),
+                fold('phase-table', 'The numbers', `every ${every === 1800 ? 'half hour' : every === 3600 ? 'hour' : '6 hours'}`,
+                    table(['When, UTC', 'Arrival', 'Strength', '', 'Count began'], rows.map(r => r.row).reverse()))].filter(Boolean));
+        }
+        load();
+        setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+        return part;
+    }
+
     function wwvPage(p, d, w) {
         const kids = [el('h1', { text: w.sentence.text })];
         kids.push(el('p', { cls: 'age', text: [w.sentence.detail, w.age_s === null ? '' : `The recorder last listened ${ago(w.age_s)}.`]
@@ -885,7 +1005,7 @@
         }
         const names = p.watch.map(c => /^smd watch (wspr|psk|meteor|chirp|hfdl|mag)$/.exec(c)).filter(Boolean).map(m => m[1]);
         const rest = p.watch.filter(c => !names.some(n => c === `smd watch ${n}`));
-        livePart = p.key === 'timing' ? periodPart() : own ? el('div') : el('div', null, p.watch.length ? el('h2', { text: 'Now', attr: { style: 'margin-top:32px' } }) : null,
+        livePart = p.key === 'timing' ? periodPart() : p.key === 'wwv' ? phasePart() : own ? el('div') : el('div', null, p.watch.length ? el('h2', { text: 'Now', attr: { style: 'margin-top:32px' } }) : null,
             ...names.map(n => liveWatch(n, names.length > 1)), ...rest.map(cli));
         $('main').replaceChildren(above, livePart, below);
     }
