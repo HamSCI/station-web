@@ -71,6 +71,19 @@ def test_docs_and_commands_link_to_each_other():
     assert 'href="/commands"' in (STATIC / "docs.html").read_text()
 
 
+def test_docs_page_puts_help_first_and_the_maintainers_list_last():
+    """Michael, 2026-12-29: the Commands link stands out under the tabs, and the
+    list with its edit dates goes to the end of the page."""
+    body = (STATIC / "docs.html").read_text().split("<body>")[1].split("<script>")[0]
+    order = ["data-site-nav", 'class="commands-card" href="/commands"',
+             'id="doc-content"', 'id="all-documents"', 'id="docs-show-all"',
+             'id="docs-group-by"', 'id="doc-browser"']
+    at = [body.index(x) for x in order]
+    assert at == sorted(at)
+    assert body.count('href="/commands"') == 1
+    assert "DocsBrowser.factsLast(" in (STATIC / "docs.html").read_text()
+
+
 @needs_node
 def test_no_site_footer_remains():
     src = (STATIC / "js" / "common.js").read_text()
