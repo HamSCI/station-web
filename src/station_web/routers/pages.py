@@ -8,7 +8,7 @@ from station_web.config import config
 from station_web.errors import internal_error
 from station_web.security import same_origin
 from station_web.services import science_list, station_answer, station_summary, sun_answer
-from station_web.services import timing_answer, timing_authority, watch_rows
+from station_web.services import timing_answer, timing_authority, watch_rows, wwvb_phase_answer
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/pages", tags=["pages"])
@@ -96,6 +96,16 @@ def wwv():
         return signals_answer.answer(config)
     except Exception as e:
         raise internal_error(logger, "time station answer", e)
+
+
+@router.get("/wwvb-phase/{period}")
+def wwvb_phase(period: str):
+    if period not in wwvb_phase_answer.PERIODS:
+        raise HTTPException(status_code=404, detail="no such period")
+    try:
+        return wwvb_phase_answer.period(config, period)
+    except Exception as e:
+        raise internal_error(logger, "WWVB phase", e)
 
 
 @router.get("/frames")
