@@ -5,6 +5,7 @@
 [station]
 callsign = ""
 grid_square = ""
+# The pages never show these: they use the centre of the 6-character grid square around them.
 latitude = 0.0
 longitude = 0.0
 description = ""
