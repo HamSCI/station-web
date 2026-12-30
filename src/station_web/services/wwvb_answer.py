@@ -8,7 +8,7 @@ that this decoder doesn't count as minutes.  The other 48 are the most a
 station can read, so the box counts out of 48, not 60.
 
 Two files feed it, both written by hf-timestd: the decode ledger (what it read,
-how strong) and, where ``[wwvb] feed_fusion`` is on, the arrival time of each
+how strong) and, where hf-timestd records it (``[wwvb] arrival_rows``), the arrival time of each
 minute in ``L1_metrology_measurements``.  A short disk makes the nightly trim
 delete yesterday's ledger, so those rows, which last longer, also fill the half
 hours the ledger no longer covers.
@@ -183,4 +183,6 @@ def answer(settings: Settings, now: datetime, first: int, cell_s: int, cells: in
     else:
         out["state"], out["text"] = "ok", "WWVB arrives, and it names the same minute as this station's clock."
     out["arrival"] = _arrivals(timed, first, cell_s, cells)
+    #: Tells a station that has just begun from one that records no arrivals.
+    out["timed"] = any(ms is not None for _, ms, _ in timed)
     return out
