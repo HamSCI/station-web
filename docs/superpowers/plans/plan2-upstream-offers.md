@@ -80,7 +80,9 @@ manifest.  A relative link fixes it.
          <link href="vendor/fontawesome-free-7.1.0-web/css/brands.css" rel="stylesheet" />
 ```
 
-## Where the rewrite lives today
+## Where the rewrite went
 
-`REWRITES` in `src/station_web/services/viewer_proxy.py` holds the same two
-substitutions, pinned to these commits.
+Until 2026-12-30 `REWRITES` in `src/station_web/services/viewer_proxy.py` held these two
+substitutions, pinned to these commits.  ka9q-web reworded its line and the substitution stopped
+matching.  `LIVE_FEED_SCRIPT` replaced it and needs nothing from either viewer, so neither offer is needed
+any more.
