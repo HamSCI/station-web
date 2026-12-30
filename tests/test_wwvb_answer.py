@@ -58,7 +58,7 @@ def test_a_full_hour_reads_as_full(settings, ledger):
     assert b["state"] == "ok" and b["agrees"] is True and b["snr_db"] == 30.0
     assert b["snr_bandwidth_hz"] == 7.1
     assert b["named"] == "14:18 UTC"
-    assert b["arrival"] is None
+    assert b["arrival"] is None and b["timed"] is False
 
 
 def test_the_day_reaches_into_yesterdays_file(settings, ledger):
@@ -139,6 +139,7 @@ def test_arrivals_measure_from_the_days_middle_and_shrug_off_strays(settings, le
         c.execute("INSERT INTO L1_metrology_measurements VALUES ('SHARED_5000',?,?,99,9)",
                   (t.isoformat(), int(t.timestamp()) // 60 * 60))
     c.commit(), c.close()
+    assert ask(settings)["timed"] is True
     a = ask(settings)["arrival"]
     assert a[0] is None
     assert a[-4][1] == 0.0 and a[-1][1] == 3.0

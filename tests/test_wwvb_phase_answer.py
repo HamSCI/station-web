@@ -34,6 +34,13 @@ def test_no_folder_no_chart(settings):
     assert d["kept"] is False and d["points"] == []
 
 
+def test_a_station_that_listens_to_wwvb_is_told_apart(settings):
+    assert ask(settings)["listens"] is False
+    settings.wwvb_dir.mkdir(parents=True)
+    d = ask(settings)
+    assert d["listens"] is True and d["kept"] is False      # the page says "doesn't record it yet"
+
+
 def test_a_quiet_period_still_shows_the_part(settings, put):
     put(10 * 86400, 0.0)
     assert ask(settings)["kept"] is True and ask(settings)["points"] == []

@@ -183,4 +183,6 @@ def answer(settings: Settings, now: datetime, first: int, cell_s: int, cells: in
     else:
         out["state"], out["text"] = "ok", "WWVB arrives, and it names the same minute as this station's clock."
     out["arrival"] = _arrivals(timed, first, cell_s, cells)
+    #: Tells a station that has just begun from one that records no arrivals.
+    out["timed"] = any(ms is not None for _, ms, _ in timed)
     return out

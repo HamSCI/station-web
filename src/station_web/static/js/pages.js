@@ -823,6 +823,9 @@
         const charts = [];
         if (strong.some(Boolean)) charts.push(el('div', null, el('h3', { text: `Strength, dB above the noise in ${b.snr_bandwidth_hz} Hz` }), dayLine(w, strong, { label: 'WWVB strength over the day', lo: 0, hi: 40 })));
         if (came.some(Boolean)) charts.push(el('div', null, el('h3', { text: 'Arrival, ms early or late' }), dayLine(w, came, { label: 'WWVB arrival time over the day', lo: -4, hi: 4, signed: true, band: true })));
+        else charts.push(el('div', null, el('h3', { text: 'Arrival, ms early or late' }), el('p', { cls: 'dim', text: b.timed
+            ? 'This station has just begun to record arrival times.  The chart needs a few minutes of them.'
+            : 'This station doesn\'t record it yet.' })));
         return el('section', { attr: { id: 'wwvb', style: 'margin-top:40px' } },
             el('h2', { text: 'WWVB, on 60 kHz' }),
             el('p', { attr: { style: 'margin:8px 0 16px' }, cls: b.state === 'attention' ? 'warn' : '', text: b.text }),
@@ -835,8 +838,7 @@
             wwvbStrip(w, b),
             charts.length ? el('div', { cls: 'charts' }, ...charts) : null,
             fold('wwvb-how', 'How to read these', '', el('p', { text: 'WWVB sends its ordinary code in 48 minutes of each hour.  From :10 to :15 and from :40 to :45 it sends a longer one, which we don\'t count.' }),
-                came.some(Boolean) ? el('p', { attr: { style: 'margin-top:10px' }, text: 'Zero on the arrival chart marks the day\'s middle arrival, so the chart shows how the arrival moves, not how long the trip takes.  The band holds the middle half of the minutes.' })
-                    : el('p', { attr: { style: 'margin-top:10px' }, text: 'This station doesn\'t record when each WWVB minute arrives.' }),
+                came.some(Boolean) ? el('p', { attr: { style: 'margin-top:10px' }, text: 'Zero on the arrival chart marks the day\'s middle arrival, so the chart shows how the arrival moves, not how long the trip takes.  The band holds the middle half of the minutes.' }) : null,
                 el('p', { attr: { style: 'margin-top:10px' }, text: `The strength compares the carrier with the noise in ${b.snr_bandwidth_hz} Hz, because the decoder averages 0.14 seconds of each second.  For the noise in 1 Hz (C/N0, in dB-Hz), add ${(10 * Math.log10(b.snr_bandwidth_hz)).toFixed(1)} dB.  The estimate stops at 40 dB.` })));
     }
 
@@ -906,7 +908,8 @@
     function early(us) { return Math.abs(us) < 0.05 ? 'no change' : `${Math.abs(us).toFixed(1)} µs ${us > 0 ? 'earlier' : 'later'}`; }
 
     /** Like periodPart, this keeps its place while the page redraws.  It
-     *  stays out of sight where hf-timestd keeps no phase record. */
+     *  stays out of sight where the station doesn't listen to WWVB, and says so
+     *  where the station listens but its hf-timestd keeps no phase record. */
     function phasePart() {
         const body = el('div'), note = el('p', { cls: 'note readout' });
         let period = '24h';
@@ -919,16 +922,22 @@
             });
             return b;
         });
+        const seg = el('div', { cls: 'seg', attr: { role: 'group', 'aria-label': 'Period', style: 'margin-top:16px' } }, ...buttons);
         const part = el('section', { cls: 'part', attr: { id: 'wwvb-phase' } }, el('h2', { text: 'Is WWVB\'s path changing?' }),
             el('p', { cls: 'age', text: 'WWVB\'s signal bounces off the lower edge of the ionosphere.  When that edge comes down, the trip gets shorter and the signal arrives earlier.  We see it in the phase of the 60 kHz carrier, to about a tenth of a microsecond.' }),
-            el('div', { cls: 'seg', attr: { role: 'group', 'aria-label': 'Period', style: 'margin-top:16px' } }, ...buttons), body);
+            seg, body);
         part.hidden = true;
         async function load() {
             const want = period;
             let d;
             try { d = await getJSON(`/api/pages/wwvb-phase/${want}`); } catch (e) { d = { kept: !part.hidden, points: [], reason: e.message }; }
             if (want !== period) return;
-            part.hidden = !d.kept;
+            part.hidden = !d.kept && !d.listens;
+            seg.hidden = !d.kept;
+            if (!d.kept) {
+                body.replaceChildren(el('p', { cls: 'dim', text: 'This station doesn\'t record it yet.' }));
+                return;
+            }
             if (d.points.length < 2) {
                 body.replaceChildren(el('p', { cls: 'dim', text: `No record of this period.  ${d.reason || ''}` }));
                 return;

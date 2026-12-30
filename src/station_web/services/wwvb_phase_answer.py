@@ -148,14 +148,15 @@ def period(settings: Settings, name: str, now: Optional[datetime] = None) -> Dic
     start = end - length.total_seconds()
     rows = _rows(settings, start, end)
     kept = (settings.data_root / "wwvb_phase").is_dir()
+    listens = settings.wwvb_dir.is_dir()
     if not rows:
-        return {"kept": kept, "start": start, "end": end, "points": []}
+        return {"kept": kept, "listens": listens, "start": start, "end": end, "points": []}
     points = _points(rows, cell)
     here = settings.station_metadata
     lat, lon = here["latitude"], here["longitude"]
     dark = _dark(*WWVB, start, end)
     if lat or lon:
         dark += _dark(lat, lon, start, end)
-    return {"kept": True, "start": start, "end": end, "points": points,
+    return {"kept": True, "listens": listens, "start": start, "end": end, "points": points,
             "text": _sentence(points, end), "gps": _gps(rows), "dark": dark,
             "counts": len({p[4] for p in points})}
