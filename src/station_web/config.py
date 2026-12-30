@@ -54,6 +54,15 @@ def grid_centre(grid: str) -> tuple[float, float] | None:
             lon + (ord(g[4]) - 97) * 2 / 24 + 1 / 24)
 
 
+def grid_square(lat: float, lon: float) -> str:
+    """The 6-character Maidenhead square that holds a position."""
+    lon = min(max(lon + 180.0, 0.0), 359.999999)
+    lat = min(max(lat + 90.0, 0.0), 179.999999)
+    return (chr(65 + int(lon // 20)) + chr(65 + int(lat // 10))
+            + str(int(lon % 20 // 2)) + str(int(lat % 10))
+            + chr(97 + int(lon % 2 * 12)) + chr(97 + int(lat % 1 * 24)))
+
+
 def resolve_config_path() -> Path:
     env = os.environ.get("STATION_WEB_CONFIG")
     return Path(env).resolve() if env else DEFAULT_CONFIG_PATH
@@ -72,15 +81,18 @@ class Settings:
 
     @property
     def station_metadata(self) -> dict:
+        # The pages answer anyone, so the position every router reads is the centre of the
+        # station's 6-character square, within about 5 km, and never the exact one.  hf-timestd
+        # does the timing from its own configuration.  With no real position (absent, or the 0,0
+        # the wizard writes) the configured grid's centre stands in, or every page would draw
+        # the station at 0,0 (N8UR, 2026-11-14).
         s = self.station
         lat = float(s.get("latitude", 0.0) or 0.0)
         lon = float(s.get("longitude", 0.0) or 0.0)
-        # A grid with no real position (absent, or the 0,0 the wizard writes) stands at its
-        # square's centre; otherwise every page drew the station at 0,0 (N8UR, 2026-11-14).
-        if lat == 0.0 and lon == 0.0:
-            centre = grid_centre(s.get("grid_square", ""))
-            if centre:
-                lat, lon = centre
+        square = s.get("grid_square", "") if lat == 0.0 and lon == 0.0 else grid_square(lat, lon)
+        centre = grid_centre(square)
+        if centre:
+            lat, lon = round(centre[0], 4), round(centre[1], 4)
         return {
             "callsign": s.get("callsign", ""),
             "grid_square": s.get("grid_square", ""),
