@@ -134,25 +134,15 @@ What the proxy does:
 - It answers 404 for an unknown viewer, 503 when the snapshot is
   unavailable, and 409 when two viewers claim one port.
 
-Two viewers open their WebSocket at the server root, which under a prefix
-would reach station-web's own `/` or `/ws`.  The proxy rewrites one line in
-each, as the file passes through:
+Viewers open their WebSocket at the server root, which under a prefix would
+reach station-web's own `/` or `/ws`.  So the proxy puts one short script at
+the top of each viewer's page.  The script moves any WebSocket address on
+this host under `/viewer/<name>/`, whatever way the viewer's own code writes
+it, so a new version of a viewer needs no change here.
 
-| Viewer | File | Pinned upstream commit |
-|---|---|---|
-| ka9q-web | `html/radio.js` | 2c6303f |
-| gmag-webui | `js/feed.js` | bc1328b |
-
-The proxy replaces the line only when it appears exactly once.  If the line
-is missing, because the viewer changed upstream, the file passes through
-unchanged and station-web logs one WARNING per viewer and file:
-
-```
-viewer <name>: <path> lacks the line the front door rewrites; its live data will not work through /viewer/<name>/ — use the direct port
-```
-
-Find it with `journalctl -u station-web@default | grep 'lacks the line'`.
-The page itself still loads; only its live data stops.
+To check it, open the viewer from the Station page and watch the spectrum
+move.  `curl -s -H 'Accept: text/html' localhost:8000/viewer/ka9q-web/ | grep -c 'keep live data'`
+prints 1 when the page carries the script.
 
 gmag-webui also asks for `/site.webmanifest` by an absolute path.  Under the
 prefix that request reaches station-web and returns 404.  The effect is
@@ -160,8 +150,7 @@ cosmetic: the browser finds no web-app manifest.
 
 The LAN fallback: each viewer row on the Station page carries a
 "direct :<port>" link.  It goes straight to the viewer's own port and works
-only on the station's LAN.  Use it when the WARNING appears, or when the
-proxy answers 409.
+only on the station's LAN.  Use it when the proxy answers 409.
 
 One conflict stays open.  A second radiod's ka9q-web and gmag-webui both
 claim port 8082, and sigmond hard-codes both.  The proxy refuses the shared

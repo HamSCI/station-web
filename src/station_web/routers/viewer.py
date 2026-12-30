@@ -4,8 +4,8 @@ The name resolves to a localhost port through the ``viewers`` snapshot
 (services/viewer_proxy.resolve); nothing the browser sends picks a host or
 a port.  The proxy streams the viewer's own bytes back untouched, its
 content-encoding included, and adds no control of its own.  The one
-exception: one pinned line per viewer kind (viewer_proxy.REWRITES), so the
-viewer's WebSocket keeps the /viewer/<name>/ prefix.
+exception: each viewer's page gains one script (viewer_proxy.LIVE_FEED_SCRIPT),
+so its WebSocket keeps the /viewer/<name>/ prefix.
 
 These routes run as coroutines, unlike every other router here: they wait
 on a socket, not on the disk, and a thread per open viewer stream would
@@ -112,10 +112,14 @@ async def viewer_http(name: str, path: str, request: Request):
             request.headers, target, request.client.host if request.client else "",
             request.url.scheme)
         rest = _rest_of_path(request, path)
-        rewrite = (viewer_proxy.rewrite_for(target.kind, rest.decode("latin-1"))
-                   if request.method == "GET" else None)
-        if rewrite is not None:
+        page = (request.method == "GET"
+                and "text/html" in request.headers.get("accept", ""))
+        if page:
+            # The whole page, as plain text: a "not modified" or a partial
+            # answer would leave the browser with a copy that lacks the script.
             headers["accept-encoding"] = "identity"
+            for k in ("if-none-match", "if-modified-since", "if-range", "range"):
+                headers.pop(k, None)
         upstream = await viewer_proxy.open_upstream(
             client, request.method, target, rest,
             request.scope.get("query_string", b""), headers, body)
@@ -134,40 +138,40 @@ async def viewer_http(name: str, path: str, request: Request):
             await upstream.aclose()
         return PlainTextResponse(f"viewer not answering on port {target.port}",
                                  status_code=502)
-    if rewrite is not None and upstream.status_code == 200:
-        return await _rewritten(upstream, target, rewrite, headers)
+    if (page and upstream.status_code == 200
+            and viewer_proxy.is_page(upstream.headers.get("content-type", ""))):
+        return await _page(upstream, target, headers)
     resp = _UpstreamStream(upstream, status_code=upstream.status_code)
     resp.raw_headers = headers
     return resp
 
 
-async def _rewritten(upstream, target, rewrite, headers) -> Response:
-    """The asset read whole (at most MAX_REWRITE_BODY, decoded), its one
-    known line rewritten, and sent with a fresh length and no encoding.  A
-    miss sends the body as it came and warns once; it never fails."""
+async def _page(upstream, target, headers) -> Response:
+    """A viewer's page read whole (at most MAX_PAGE_BODY, decoded) and sent
+    with the script that keeps its live data under the prefix."""
     chunks, size = [], 0
     try:
         async for chunk in upstream.aiter_bytes():
             size += len(chunk)
-            if size > viewer_proxy.MAX_REWRITE_BODY:
-                logger.warning("viewer %s: %s exceeds %d bytes; not rewritten",
-                               target.name, rewrite.path, viewer_proxy.MAX_REWRITE_BODY)
-                return PlainTextResponse("viewer asset too large", status_code=502)
+            if size > viewer_proxy.MAX_PAGE_BODY:
+                logger.warning("viewer %s: its page exceeds %d bytes; not relayed",
+                               target.name, viewer_proxy.MAX_PAGE_BODY)
+                return PlainTextResponse("viewer page too large", status_code=502)
             chunks.append(chunk)
     except Exception as exc:
-        logger.warning("viewer %s: reading %s: %s: %s", target.name, rewrite.path,
+        logger.warning("viewer %s: reading its page: %s: %s", target.name,
                        type(exc).__name__, exc)
         return PlainTextResponse(f"viewer not answering on port {target.port}",
                                  status_code=502)
     finally:
         with anyio.CancelScope(shield=True):
             await upstream.aclose()
-    body, how = viewer_proxy.apply_rewrite(target.kind, rewrite.path, b"".join(chunks))
-    if how == "missed":
-        viewer_proxy.warn_rewrite_miss(target.name, rewrite.path)
+    body = viewer_proxy.with_live_feed(b"".join(chunks))
     resp = Response(body, status_code=200)
+    # The viewer's own tag names a page without the script.
     resp.raw_headers = [(k, v) for k, v in headers
-                        if k not in (b"content-encoding", b"content-length")]
+                        if k not in (b"content-encoding", b"content-length", b"etag",
+                                     b"last-modified", b"accept-ranges")]
     resp.raw_headers.append((b"content-length", str(len(body)).encode()))
     return resp
 
