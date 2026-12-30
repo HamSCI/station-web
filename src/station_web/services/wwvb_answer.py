@@ -8,7 +8,7 @@ that this decoder doesn't count as minutes.  The other 48 are the most a
 station can read, so the box counts out of 48, not 60.
 
 Two files feed it, both written by hf-timestd: the decode ledger (what it read,
-how strong) and, where ``[wwvb] feed_fusion`` is on, the arrival time of each
+how strong) and, where hf-timestd records it (``[wwvb] arrival_rows``), the arrival time of each
 minute in ``L1_metrology_measurements``.  A short disk makes the nightly trim
 delete yesterday's ledger, so those rows, which last longer, also fill the half
 hours the ledger no longer covers.
