@@ -1,0 +1,185 @@
+{
+ "name": "setup",
+ "command": "smd setup status --json",
+ "ran_at": "2026-12-31T01:00:00+00:00",
+ "exit": 0,
+ "data": {
+  "schema": 1,
+  "new_station": true,
+  "switch": {
+   "state": "fill",
+   "reason": "new station: confirmed"
+  },
+  "configure": {
+   "facts": [
+    {
+     "name": "Callsign",
+     "value": "N0CALL",
+     "from": "typed at the install",
+     "command": "sigmond-setup --reconfigure"
+    },
+    {
+     "name": "Reports as",
+     "value": "N0CALL/B",
+     "from": "typed at the install",
+     "command": "sigmond-setup --reconfigure"
+    },
+    {
+     "name": "Grid square",
+     "value": "EM38ww",
+     "from": "the GPS clock",
+     "command": null
+    },
+    {
+     "name": "Antenna",
+     "value": "80m dipole",
+     "from": "typed at the install",
+     "command": "sigmond-setup --reconfigure"
+    },
+    {
+     "name": "PSWS station",
+     "value": "none yet (optional)",
+     "from": "the PSWS web site",
+     "command": "smd config psws --station ID"
+    },
+    {
+     "name": "PSWS instruments",
+     "value": "none yet (optional)",
+     "from": "the PSWS web site",
+     "command": null
+    }
+   ],
+   "redo_on_host": true,
+   "problems": [],
+   "identity": {
+    "reports_as": "N0CALL/B",
+    "grid": "EM38ww"
+   },
+   "confirmed": {
+    "reports_as": "N0CALL/B",
+    "grid": "EM38ww",
+    "at": "2026-12-31T01:00:00Z",
+    "by": "operator"
+   },
+   "state": "ok",
+   "command": "smd setup confirm"
+  },
+  "sensors": {
+   "state": "wait",
+   "lines": [
+    {
+     "label": "Receiver",
+     "mark": "ok",
+     "text": "found, on a fast USB port; no loss reported in the last 5 minutes",
+     "fix": null
+    },
+    {
+     "label": "Antenna",
+     "mark": "ok",
+     "text": "signals heard: at least 9674 decoded in the last 15 minutes",
+     "fix": null
+    },
+    {
+     "label": "GPS clock",
+     "mark": "wait",
+     "text": "found; it sees too few satellites.  Move its antenna where it sees the sky, and allow some minutes",
+     "fix": null
+    },
+    {
+     "label": "Timing",
+     "mark": "ok",
+     "text": "set by a GPS pulse injected at the receiver input, good to about 4.23 microseconds",
+     "fix": null
+    },
+    {
+     "label": "Magnetometer",
+     "mark": "ok",
+     "text": "readings arrive and change; field 41,677 nT",
+     "fix": null
+    }
+   ]
+  },
+  "data": {
+   "state": "ok",
+   "lines": [
+    {
+     "label": "FT8 and FT4",
+     "mark": "ok",
+     "text": "500 or more stored in the last 15 minutes; the newest less than a minute ago, under this station's name",
+     "fix": null
+    },
+    {
+     "label": "WSPR",
+     "mark": "ok",
+     "text": "238 stored in the last 15 minutes; the newest 2 minutes ago, under this station's name",
+     "fix": null
+    },
+    {
+     "label": "Time stations (GRAPE)",
+     "mark": "ok",
+     "text": "all 6 channels wrote a file in the last 11 minutes; no samples missing in the newest",
+     "fix": null
+    },
+    {
+     "label": "Magnetometer",
+     "mark": "ok",
+     "text": "readings reach today's file",
+     "fix": null
+    },
+    {
+     "label": "CODAR",
+     "mark": "ok",
+     "text": "stored something 1 minute ago",
+     "fix": null
+    },
+    {
+     "label": "HFDL",
+     "mark": "ok",
+     "text": "stored something 1 minute ago",
+     "fix": null
+    }
+   ]
+  },
+  "uploads": {
+   "state": "wait",
+   "blocked": [],
+   "doubts": [
+    "GPS clock"
+   ],
+   "destinations": [
+    {
+     "what": "WSPR spots",
+     "where": "wsprdaemon.org, which passes them to wsprnet.org",
+     "arrived": null
+    },
+    {
+     "what": "FT8 and FT4 spots",
+     "where": "wsprdaemon.org, which passes them to pskreporter.info",
+     "arrived": null
+    },
+    {
+     "what": "Time station recordings (GRAPE)",
+     "where": "PSWS, once a day",
+     "arrived": null
+    },
+    {
+     "what": "Magnetometer readings",
+     "where": "PSWS, once a day",
+     "arrived": null
+    },
+    {
+     "what": "CODAR arrivals",
+     "where": "wsprdaemon.org",
+     "arrived": null
+    },
+    {
+     "what": "Aircraft ground stations (HFDL)",
+     "where": "wsprdaemon.org",
+     "arrived": null
+    }
+   ],
+   "command": "smd sink upload"
+  }
+ },
+ "error": null
+}

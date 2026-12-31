@@ -34,6 +34,8 @@ STATIC_STALE_S = 86400.0
 REFRESH_AFTER_S = 90.0
 #: The request file a page view drops (sigmond's PAGE_REQUEST).
 PAGE_REQUEST = "page"
+#: The request file the Setup page drops (sigmond's SETUP_REQUEST).
+SETUP_REQUEST = "setup"
 #: Bytes read of one snapshot file, at most.
 #: A ran_at further ahead of the clock than this reads as stale.
 FUTURE_SKEW_S = 60.0
@@ -53,6 +55,7 @@ COMMANDS: Dict[str, str] = {
     "docs": "smd admin docs index --json",
     "cli-reference": "smd admin cli-reference show --json",
     "storage": "smd storage status --json",
+    "setup": "smd setup status --json",
 }
 NAMES = tuple(COMMANDS)
 #: Snapshots that change only with the install (sigmond's STATIC_NAMES).
@@ -138,7 +141,12 @@ def request_refresh(settings: Settings, envs: Iterable[Dict[str, Any]]) -> bool:
               for e in envs)
     if not due:
         return False
-    path = settings.snapshot_request_dir / PAGE_REQUEST
+    return drop_request(settings, PAGE_REQUEST)
+
+
+def drop_request(settings: Settings, name: str) -> bool:
+    """Leave one empty request file for sigmond; whether one now waits."""
+    path = settings.snapshot_request_dir / name
     try:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o660)
         os.close(fd)

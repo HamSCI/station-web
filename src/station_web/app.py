@@ -117,6 +117,10 @@ def create_app(settings: Settings, control_socket: Path | None = Path("/run/stat
     async def check_page():
         return page("check.html")
 
+    @app.get("/setup", response_class=HTMLResponse)
+    async def setup_page():
+        return page("setup.html")
+
     @app.get("/commands", response_class=HTMLResponse)
     async def commands_page():
         return page("commands.html")
