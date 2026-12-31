@@ -59,6 +59,12 @@ def test_an_old_check_claims_nothing_about_now(mark, words):
 def test_no_check_never_reads_as_a_pass(chk):
     s = say(chk)["sentence"]
     assert s["state"] == "unknown" and "hasn't checked" in s["text"]
+    assert s["detail"] == ""        # the page adds that a check is on its way
+
+
+def test_a_check_that_cannot_be_read_says_why():
+    s = say({"available": False, "stages": [], "error": "snapshot unreadable (OSError)"})["sentence"]
+    assert s["detail"] == "snapshot unreadable (OSError)"
 
 
 def test_the_disk_joins_the_list_when_only_the_ledger_worries():

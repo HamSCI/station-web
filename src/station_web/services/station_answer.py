@@ -13,6 +13,8 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional
 
+from .snapshot import NOT_WRITTEN
+
 #: What each stage's fault can cost, in words that hold for every client.
 EFFECT = {
     "sensor": "This station may not be recording that sensor.",
@@ -76,8 +78,10 @@ def problem(line: Dict[str, Any]) -> Dict[str, Any]:
 def sentence(check: Dict[str, Any], faults: int, watch: int) -> Dict[str, Any]:
     """The page's first sentence and its state: ok, attention or unknown."""
     if not check.get("available") or not _lines(check):
+        # The page itself says that a check is on its way.
+        error = check.get("error") or ""
         return {"state": "unknown", "text": "This station hasn't checked itself yet.",
-                "detail": check.get("error") or "The first check takes about half a minute."}
+                "detail": "" if error == NOT_WRITTEN else error}
     found = (f"{_count(faults, 'thing')} need{'s' if faults == 1 else ''} attention."
              if faults else "Working.")
     if check.get("stale"):
