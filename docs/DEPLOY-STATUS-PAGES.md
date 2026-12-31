@@ -84,8 +84,9 @@ sudo systemctl restart station-web@default
 
 The restart matters for two reasons.  First, a process keeps the groups it
 started with, so only a fresh start gains `sigmond-status`.  Second, the unit
-grants write access to `/run/sigmond/snapshot-request/` only if that
-directory exists when the service starts.  Step 1 created it, so restart
+grants write access to `/run/sigmond/snapshot-request/` and
+`/run/sigmond/watch-request/` (a client page's live rows) only if they exist
+when the service starts.  Step 1 created it, so restart
 after Step 1, not before.
 
 ## What the pages show along the way
