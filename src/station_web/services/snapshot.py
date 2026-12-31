@@ -93,6 +93,9 @@ def staleness(ran: float, now: Optional[float] = None,
     return max(0.0, raw_age), raw_age > limit or raw_age < -FUTURE_SKEW_S
 
 
+NOT_WRITTEN = "snapshot not written yet"
+
+
 def stale_limit(name: str) -> float:
     return STATIC_STALE_S if name in STATIC_NAMES else STALE_S
 
@@ -106,7 +109,7 @@ def read_snapshot(name: str, settings: Settings,
         with open(path, "rb") as fh:
             raw = fh.read(MAX_BYTES + 1)
     except FileNotFoundError:
-        return _absent(name, "snapshot not written yet")
+        return _absent(name, NOT_WRITTEN)
     except OSError as e:
         return _absent(name, f"snapshot unreadable ({e.__class__.__name__})")
     if len(raw) > MAX_BYTES:

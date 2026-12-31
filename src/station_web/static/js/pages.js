@@ -193,7 +193,7 @@
         const a = $('answer');
         a.dataset.checked = d.checked_at || 'none';
         a.replaceChildren(el('h1', { text: d.sentence.text }),
-            el('p', { cls: 'age', text: [d.sentence.detail, d.stale ? '' : `Checked ${ago(d.age_s)}.`,
+            el('p', { cls: 'age', text: [d.sentence.detail, d.stale || !d.checked_at ? '' : `Checked ${ago(d.age_s)}.`,
                 waiting ? 'A new check is on its way, and takes about half a minute.' : '']
                 .filter(Boolean).join('  ') }),
             el('div', { cls: 'acts' }, waiting ? null
