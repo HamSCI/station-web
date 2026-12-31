@@ -201,7 +201,7 @@ def test_unit_runs_without_timestd():
     assert not any(line.startswith("Group=") for line in text.splitlines())
     assert "ExecStartPre=+/opt/git/sigmond/station-web/scripts/ensure-groups.sh" in text
     assert "ReadOnlyPaths=-/var/lib/timestd /opt/git/sigmond" in text
-    assert "ReadWritePaths=-/var/lib/timestd/phase2 -/run/sigmond/snapshot-request" in text
+    assert "ReadWritePaths=-/var/lib/timestd/phase2 -/run/sigmond/snapshot-request -/run/sigmond/watch-request" in text
 
 
 def test_pyproject_core_has_no_science():

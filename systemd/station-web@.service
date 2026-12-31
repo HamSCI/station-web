@@ -26,7 +26,8 @@ ExecReload=/bin/kill -HUP $MAINPID
 # Read-only client.  The one writable path under the data root is the
 # directory holding timestd.db: a WAL reader in another uid needs to create
 # the -wal/-shm sidecars.  The other is sigmond's snapshot-request directory,
-# where station-web drops an empty file asking for a fresh check snapshot.
+# where station-web drops an empty file asking for a fresh check snapshot,
+# and watch-request beside it, which asks for a client page's live rows.
 # The control socket lives in RuntimeDirectory.  The "-" prefix lets the unit
 # start where a path is absent (no hf-timestd, no sigmond snapshots yet).
 RuntimeDirectory=station-web
@@ -34,7 +35,7 @@ RuntimeDirectoryMode=0750
 ProtectSystem=strict
 ProtectHome=yes
 ReadOnlyPaths=-/var/lib/timestd /opt/git/sigmond
-ReadWritePaths=-/var/lib/timestd/phase2 -/run/sigmond/snapshot-request
+ReadWritePaths=-/var/lib/timestd/phase2 -/run/sigmond/snapshot-request -/run/sigmond/watch-request
 PrivateTmp=yes
 NoNewPrivileges=yes
 
