@@ -1,0 +1,346 @@
+{
+ "name": "path",
+ "command": "smd path --json",
+ "ran_at": "2025-10-14T12:00:00+00:00",
+ "exit": 1,
+ "data": {
+  "schema": 1,
+  "at": "2025-10-14T12:00:00Z",
+  "steps": [
+   "received",
+   "decoded",
+   "stored",
+   "sent",
+   "arrived"
+  ],
+  "rows": [
+   {
+    "client": "psk-recorder",
+    "label": "FT8 and FT4",
+    "cells": {
+     "received": {
+      "state": "unknown",
+      "text": "nobody counts its samples yet",
+      "at": null,
+      "fix": null
+     },
+     "decoded": {
+      "state": "no",
+      "text": "no FT8 or FT4 spot in 15 min.  Check the antenna and its cable first; if they are fine, tell the fleet admin.",
+      "at": null,
+      "fix": null
+     },
+     "stored": {
+      "state": "blocked",
+      "text": "nothing to pass on",
+      "at": null,
+      "fix": null
+     },
+     "sent": {
+      "state": "blocked",
+      "text": "nothing to pass on",
+      "at": null,
+      "fix": null
+     },
+     "arrived": {
+      "state": "blocked",
+      "text": "nothing to pass on",
+      "at": null,
+      "fix": null
+     }
+    },
+    "stopped": "decoded",
+    "usual": {
+     "count": 36656,
+     "hour_end": "2025-10-14T12:00:00Z",
+     "days": 2,
+     "low": 31204,
+     "high": 40110,
+     "text": "36,656 stored in the hour to 12:00Z; 31,204 to 40,110 at that hour on 2 earlier days"
+    }
+   },
+   {
+    "client": "wspr-recorder",
+    "label": "WSPR",
+    "cells": {
+     "received": {
+      "state": "yes",
+      "text": "1 of 99 recordings in 10 minutes lack samples; the worst is 97.2 % complete",
+      "at": null,
+      "fix": null,
+      "lost": 1
+     },
+     "decoded": {
+      "state": "yes",
+      "text": "155 spots in the last 10 min, on 7 bands",
+      "at": null,
+      "fix": null
+     },
+     "stored": {
+      "state": "yes",
+      "text": "the newest at 11:58Z",
+      "at": "2025-10-14T11:58:30Z",
+      "fix": null
+     },
+     "sent": {
+      "state": "yes",
+      "text": "9 uploads in 24 hours, the last at 11:59Z",
+      "at": "2025-10-14T11:59:00Z",
+      "fix": null
+     },
+     "arrived": {
+      "state": "yes",
+      "text": "seen at the wsprdaemon.org gateway; the newest was sent at 11:00Z; 2 not looked at yet",
+      "at": "2025-10-14T11:00:00Z",
+      "fix": null
+     }
+    },
+    "stopped": null,
+    "usual": null
+   },
+   {
+    "client": "meteor-scatter",
+    "label": "Meteor scatter",
+    "cells": {
+     "received": {
+      "state": "unknown",
+      "text": "nobody counts its samples yet",
+      "at": null,
+      "fix": null
+     },
+     "decoded": {
+      "state": "yes",
+      "text": "decoding: 40 MSK144 decodes and 0 spots in the last 5 min",
+      "at": null,
+      "fix": null
+     },
+     "stored": {
+      "state": "wait",
+      "text": "nothing to store yet; it depends on who transmits",
+      "at": null,
+      "fix": null
+     },
+     "sent": {
+      "state": "yes",
+      "text": "travels in WSPR's upload; 9 uploads in 24 hours, the last at 11:59Z",
+      "at": "2025-10-14T11:59:00Z",
+      "fix": null
+     },
+     "arrived": {
+      "state": "yes",
+      "text": "travels in WSPR's upload; seen at the wsprdaemon.org gateway; the newest was sent at 11:00Z; 2 not looked at yet",
+      "at": "2025-10-14T11:00:00Z",
+      "fix": null
+     }
+    },
+    "stopped": null,
+    "usual": null
+   },
+   {
+    "client": "hf-timestd",
+    "label": "Time stations (GRAPE)",
+    "cells": {
+     "received": {
+      "state": "yes",
+      "text": "no samples lost on 2 channels since 10:59Z",
+      "at": "2025-10-14T11:59:50Z",
+      "fix": null,
+      "lost": 0
+     },
+     "decoded": {
+      "state": "unused",
+      "text": "the recordings go as they are",
+      "at": null,
+      "fix": null
+     },
+     "stored": {
+      "state": "yes",
+      "text": "all 6 channels wrote a file in the last 11 min",
+      "at": null,
+      "fix": null
+     },
+     "sent": {
+      "state": "yes",
+      "text": "9 uploads in 24 hours, the last at 11:59Z",
+      "at": "2025-10-14T11:59:00Z",
+      "fix": null
+     },
+     "arrived": {
+      "state": "yes",
+      "text": "seen in the PSWS upload directory; the newest was sent at 11:00Z; 2 not looked at yet",
+      "at": "2025-10-14T11:00:00Z",
+      "fix": null
+     }
+    },
+    "stopped": null,
+    "usual": null
+   },
+   {
+    "client": "chirp-recorder",
+    "label": "CODAR",
+    "cells": {
+     "received": {
+      "state": "unknown",
+      "text": "nobody counts its samples yet",
+      "at": null,
+      "fix": null
+     },
+     "decoded": {
+      "state": "yes",
+      "text": "7 arrivals in the last 10 minutes",
+      "at": "2025-10-14T11:59:00Z",
+      "fix": null
+     },
+     "stored": {
+      "state": "yes",
+      "text": "in its own files, the newest at 11:59Z",
+      "at": "2025-10-14T11:59:00Z",
+      "fix": null
+     },
+     "sent": {
+      "state": "yes",
+      "text": "9 uploads in 24 hours, the last at 11:59Z",
+      "at": "2025-10-14T11:59:00Z",
+      "fix": null
+     },
+     "arrived": {
+      "state": "yes",
+      "text": "seen at the wsprdaemon.org gateway; the newest was sent at 11:00Z; 2 not looked at yet",
+      "at": "2025-10-14T11:00:00Z",
+      "fix": null
+     }
+    },
+    "stopped": null,
+    "usual": null
+   },
+   {
+    "client": "hfdl-recorder",
+    "label": "HFDL",
+    "cells": {
+     "received": {
+      "state": "unknown",
+      "text": "nobody counts its samples yet",
+      "at": null,
+      "fix": null
+     },
+     "decoded": {
+      "state": "yes",
+      "text": "5 messages in the last hour",
+      "at": "2025-10-14T11:59:00Z",
+      "fix": null
+     },
+     "stored": {
+      "state": "yes",
+      "text": "the newest at 11:58Z",
+      "at": "2025-10-14T11:58:30Z",
+      "fix": null
+     },
+     "sent": {
+      "state": "yes",
+      "text": "9 uploads in 24 hours, the last at 11:59Z",
+      "at": "2025-10-14T11:59:00Z",
+      "fix": null
+     },
+     "arrived": {
+      "state": "yes",
+      "text": "seen at the wsprdaemon.org gateway; the newest was sent at 11:00Z; 2 not looked at yet",
+      "at": "2025-10-14T11:00:00Z",
+      "fix": null
+     }
+    },
+    "stopped": null,
+    "usual": null
+   },
+   {
+    "client": "mag-recorder",
+    "label": "Magnetometer",
+    "cells": {
+     "received": {
+      "state": "unknown",
+      "text": "samples arriving, 25.4 C; nobody counts missing ones yet",
+      "at": null,
+      "fix": null
+     },
+     "decoded": {
+      "state": "unused",
+      "text": "the readings go as they are",
+      "at": null,
+      "fix": null
+     },
+     "stored": {
+      "state": "yes",
+      "text": "readings reach today's file",
+      "at": null,
+      "fix": null
+     },
+     "sent": {
+      "state": "yes",
+      "text": "9 uploads in 24 hours, the last at 11:59Z",
+      "at": "2025-10-14T11:59:00Z",
+      "fix": null
+     },
+     "arrived": {
+      "state": "no",
+      "text": "1 upload of the last 7 days not whole in the PSWS upload directory: OBS2025-10-12",
+      "at": null,
+      "fix": null
+     }
+    },
+    "stopped": "arrived",
+    "usual": null
+   },
+   {
+    "client": "hamsci-physics",
+    "label": "GPS electron content (VTEC)",
+    "cells": {
+     "received": {
+      "state": "unknown",
+      "text": "nobody counts its samples yet",
+      "at": null,
+      "fix": null
+     },
+     "decoded": {
+      "state": "yes",
+      "text": "the newest at 11:59Z",
+      "at": "2025-10-14T11:59:00Z",
+      "fix": null
+     },
+     "stored": {
+      "state": "yes",
+      "text": "the newest at 11:59Z",
+      "at": "2025-10-14T11:59:00Z",
+      "fix": null
+     },
+     "sent": {
+      "state": "unused",
+      "text": "it stays on this station",
+      "at": null,
+      "fix": null
+     },
+     "arrived": {
+      "state": "unused",
+      "text": "it stays on this station",
+      "at": null,
+      "fix": null
+     }
+    },
+    "stopped": null,
+    "usual": null
+   }
+  ],
+  "sentence": "Data stopped: FT8 and FT4 at Decoded, Magnetometer at Arrived.",
+  "machine": {
+   "minutes": 60,
+   "lost": []
+  },
+  "given_up": [
+   {
+    "client": "mag-recorder",
+    "label": "Magnetometer",
+    "uploads": 3,
+    "newest": "2025-10-11T03:00:00+00:00"
+   }
+  ]
+ },
+ "error": null
+}

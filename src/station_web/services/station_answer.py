@@ -176,6 +176,6 @@ def build(summary: Dict[str, Any], check: Dict[str, Any], reg: Dict[str, Any]) -
             "stale": bool(check.get("stale")),
             "faults": faults, "watch": watch,
             "lines": [receiver_line(lines, summary.get("rows") or []), clock_line(reg),
-                      _stage_line("Uploads", uploads, None, "Nothing uploads from this station."),
+                      _stage_line("Uploads", uploads, "/path", "Nothing uploads from this station."),
                       disk],
             "identity": summary.get("identity"), "refresh": check.get("refresh")}

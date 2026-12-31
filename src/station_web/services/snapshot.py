@@ -36,6 +36,8 @@ REFRESH_AFTER_S = 90.0
 PAGE_REQUEST = "page"
 #: The request file the Setup page drops (sigmond's SETUP_REQUEST).
 SETUP_REQUEST = "setup"
+#: The request file the Data path page drops (sigmond's PATH_REQUEST).
+PATH_REQUEST = "path"
 #: Bytes read of one snapshot file, at most.
 #: A ran_at further ahead of the clock than this reads as stale.
 FUTURE_SKEW_S = 60.0
@@ -56,6 +58,7 @@ COMMANDS: Dict[str, str] = {
     "cli-reference": "smd admin cli-reference show --json",
     "storage": "smd storage status --json",
     "setup": "smd setup status --json",
+    "path": "smd path --json",
 }
 NAMES = tuple(COMMANDS)
 #: Snapshots that change only with the install (sigmond's STATIC_NAMES).
