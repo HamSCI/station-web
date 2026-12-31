@@ -245,7 +245,7 @@
                 [f.name, f.value || 'not set', f.from])),
             c.problems.length ? el('div', null, el('p', { cls: 'warn', text: 'Fix this first:' }),
                                    list(c.problems)) : null,
-            by ? el('p', { cls: 'age', text: `Confirmed by ${by.by} at ${by.at}.` })
+            by ? el('p', { cls: 'age', text: `Confirmed at ${by.at}.` })
                : d.new_station && !c.problems.length
                    ? el('div', null, el('p', { cls: 'age', text: 'If all of this is right, say so.  The station then starts ' +
                        'keeping what it decodes.  It still sends nothing.' }), cli(c.command)) : null,

@@ -58,8 +58,7 @@
    "confirmed": {
     "reports_as": "N0CALL/B",
     "grid": "EM38ww",
-    "at": "2026-12-31T01:00:00Z",
-    "by": "operator"
+    "at": "2026-12-31T01:00:00Z"
    },
    "state": "ok",
    "command": "smd setup confirm"
