@@ -148,7 +148,7 @@ def test_no_orphan_pages():
     """Each page has a nav entry, redirects, or is linked from a page that has one."""
     nav_src = COMMON.read_text()
     nav_hrefs = set(re.findall(r"href: '/static/([\w.]+)'", nav_src)) | {"index.html", "home.html", "check.html", "commands.html",
-        "station_page.html", "science.html", "frame.html", "setup.html"}     # served at /, /science, /contesting and /setup
+        "station_page.html", "science.html", "frame.html", "setup.html", "path.html"}     # served at /, /science, /contesting, /setup and /path
     from station_web.services.science_list import PAGES as SCIENCE
     linked = {h.removeprefix("/static/") for pg in SCIENCE for _, h in pg["links"]}
     for p in nav_hrefs:

@@ -209,6 +209,7 @@
         $('folds').replaceChildren(checks(d.stages), programs(d.rows), disk(d.storage),
             fold('older', 'The older pages', 'until this page holds all they do',
                 el('ul', { cls: 'fold-list' },
+                    el('li', null, link('/path', 'Data path, where each client\'s data stands')),
                     el('li', null, link('/setup', 'Setup, the four steps of a new station')),
                     el('li', null, link('/static/home.html', 'Station, with viewers and versions')),
                     el('li', null, link('/check', 'Check, with configuration rules')),
@@ -300,7 +301,70 @@
         return true;
     }
 
+    // ── Data path: where did my data stop? ──────────────────────────────
+    const PATH_WORD = { yes: 'yes', no: 'no', wait: 'waiting', unknown: 'not known', unused: 'not used', blocked: '–' };
+    const PATH_STATE = { yes: 'ok', no: 'attention', wait: 'watch' };
+    const STEP_NAME = { received: 'Received', decoded: 'Decoded', stored: 'Stored', sent: 'Sent', arrived: 'Arrived' };
+
+    function pathCell(c) {
+        const s = PATH_STATE[c.state] || 'none';
+        return el('span', { cls: `mark ${s}` }, el('span', { cls: 'bar', attr: { 'aria-hidden': 'true' } }),
+            PATH_WORD[c.state] + (c.lost ? ', with loss' : ''));
+    }
+
+    function pathTable(d) {
+        const t = table(['', ...d.steps.map(s => STEP_NAME[s])],
+            d.rows.map(r => [r.label, ...d.steps.map(s => pathCell(r.cells[s]))]));
+        t.classList.add('path');
+        return t;
+    }
+
+    function pathEvidence(r, steps) {
+        return el('div', null, table(['Step', '', 'What the station found'], steps.map(s => [STEP_NAME[s],
+            el('span', { cls: `mark ${PATH_STATE[r.cells[s].state] || 'none'}`, text: PATH_WORD[r.cells[s].state] }),
+            el('span', null, r.cells[s].text, r.cells[s].fix ? cli(r.cells[s].fix) : null)])),
+            r.usual ? el('p', { cls: 'note say', text: `${r.usual.text}.` }) : null);
+    }
+
+    const PATH_FOOT = 'Arrived means that the file stands whole in your PSWS upload directory, or that the ' +
+        'wsprdaemon.org gateway logged it.  Nobody tells a station what the archives beyond them hold.  ' +
+        'Not known means that nobody counts that step yet.';
+
+    async function drawPath() {
+        let d;
+        try { d = await getJSON('/api/pages/path'); } catch (e) { failed($('answer'), e); return false; }
+        identity(d.identity);
+        $('answer').replaceChildren(el('h1', { text: d.sentence }),
+            el('p', { cls: 'age', text: d.available ? `Looked ${ago(d.age_s)}.  Read a row from the left: ` +
+                'the first "no" shows where the data stopped.' : d.detail }));
+        if (!d.available) { $('path').replaceChildren(); return true; }
+        const first = !$('path').childElementCount;
+        if (first) d.rows.filter(r => r.stopped).forEach(r => open.add(`path-${r.client}`));
+        const m = d.machine;
+        const lost = m && m.lost.map(x => `${String(x.count).replace(/\B(?=(\d{3})+$)/g, ',')} ${x.what}`).join('; ');
+        $('path').replaceChildren(pathTable(d), el('p', { cls: 'note say', text: PATH_FOOT }),
+            el('h2', { text: 'The evidence', attr: { style: 'margin-top:32px' } }),
+            ...d.rows.map(r => fold(`path-${r.client}`, r.label,
+                r.stopped ? `stopped at ${STEP_NAME[r.stopped]}` : '', pathEvidence(r, d.steps))),
+            m ? el('p', { cls: 'say', text: `This computer in the last hour (${m.minutes} minutes on record): ` +
+                `${lost || 'nothing lost'}.` }) : '',
+            ...d.given_up.map(g => el('p', { cls: 'say', text: `${g.label}: the uploader gave up on ${g.uploads} ` +
+                `${g.uploads === 1 ? 'upload' : 'uploads'}, the last on ${String(g.newest || '').slice(0, 10)}.` })),
+            cli('smd path'));
+        return d.age_s > 90;
+    }
+
+    /** One client's rows on its own page; nothing when sigmond can't say. */
+    function pathPart(d) {
+        if (!d || !d.available || !d.rows.length) return [];
+        return [el('h3', { text: 'Where its data stands', attr: { style: 'margin-top:24px' } }), pathTable(d),
+            ...d.rows.flatMap(r => d.steps.filter(s => r.cells[s].state === 'no').map(s =>
+                el('p', { cls: 'say', text: `${r.label}, ${STEP_NAME[s].toLowerCase()}: ${r.cells[s].text}` }))),
+            el('p', { cls: 'say' }, link('/path', 'The evidence for each step'))];
+    }
+
     // ── Science ─────────────────────────────────────────────────────────
+    const PATH_KEYS = ['wspr', 'ft8', 'chirps', 'hfdl', 'vtec', 'magnetometer', 'grape'];
     const key = decodeURIComponent((location.pathname.match(/^\/science\/([^/]+)/) || [])[1] || '');
 
     function sidebar(groups) {
@@ -1132,6 +1196,7 @@
             c.checks.length ? c.checks.map(k => k.text).join('  ') : 'sigmond has no check for it yet',
             c.held === null ? 'no record' : bytes(c.held),
             c.version || 'unknown']);
+        below.push(...pathPart(d.path));
         below.push(table(['Program', 'Last check', 'Holds', 'Version'], rows));
         return below;
     }
@@ -1139,10 +1204,12 @@
     async function drawScience() {
         let d;
         try {
-            const [list, sun, own, ground] = await Promise.all([getJSON('/api/pages/science'),
+            const [list, sun, own, ground, path] = await Promise.all([getJSON('/api/pages/science'),
                 key ? null : getJSON('/api/pages/sun'), OWN[key] ? getJSON(`/api/pages/${key}`) : null,
-                key === 'wwv' && !land ? getJSON('/static/land.json').catch(() => null) : land]);
+                key === 'wwv' && !land ? getJSON('/static/land.json').catch(() => null) : land,
+                PATH_KEYS.includes(key) ? getJSON(`/api/pages/path/${key}`).catch(() => null) : null]);
             land = ground;
+            list.path = path;
             d = { list, sun, own };
         } catch (e) { failed($('main'), e); return false; }
         identity(d.list.identity);
@@ -1186,6 +1253,7 @@
         };
         look();
     }
+    if (page === 'path') repeat(drawPath);
     if (page === 'science') repeat(drawScience);
     if (page === 'frame') drawFrame();
 })();

@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 from station_web.config import config
 from station_web.errors import internal_error
 from station_web.security import same_origin
-from station_web.services import science_list, setup_answer, station_answer, station_summary, sun_answer
+from station_web.services import path_answer, science_list, setup_answer, station_answer, station_summary, sun_answer
 from station_web.services import timing_answer, timing_authority, watch_rows, wwvb_phase_answer
 
 logger = logging.getLogger(__name__)
@@ -37,6 +37,26 @@ def setup():
         return setup_answer.answer(config)
     except Exception as e:
         raise internal_error(logger, "setup steps", e)
+
+
+@router.get("/path")
+def data_path():
+    """Each client's data, step by step, as sigmond's `smd path` found it."""
+    try:
+        return path_answer.answer(config)
+    except Exception as e:
+        raise internal_error(logger, "data path", e)
+
+
+@router.get("/path/{key}")
+def data_path_of(key: str):
+    """The same rows for one client's page."""
+    if key not in path_answer.PAGE_ROWS:
+        raise HTTPException(status_code=404, detail="no data path for this page")
+    try:
+        return path_answer.answer(config, key)
+    except Exception as e:
+        raise internal_error(logger, "data path", e)
 
 
 @router.get("/science")
