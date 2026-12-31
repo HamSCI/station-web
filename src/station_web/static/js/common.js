@@ -523,7 +523,8 @@ function statusBadge(kind, text) {
 const NAV_ITEMS = [
     { href: '/', label: 'Station',
       also: ['/index.html', '/check', '/static/home.html', '/static/check.html',
-             '/static/index.html', '/static/health.html', '/static/station_page.html'] },
+             '/static/index.html', '/static/health.html', '/static/station_page.html',
+             '/setup', '/static/setup.html'] },
     // The FRC contesting dashboard, in station-web's frame (Michael,
     // 2026-12-24: "Always show the link").
     { href: '/contesting', label: 'Contesting', also: ['/frc/', '/static/frame.html'] },

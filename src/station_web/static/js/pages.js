@@ -176,6 +176,14 @@
             table(['Check', 'Result', 'What it found'], rows), cli('smd check'));
     }
 
+    /** A new station's first job, above everything else. */
+    function newStation(s) {
+        return el('div', { cls: 'prob watch' },
+            el('div', null, el('h2', { text: 'This station is new' }),
+                el('p', { text: s.sentence })),
+            el('a', { cls: 'btn', text: 'Set it up', attr: { href: '/setup' } }));
+    }
+
     async function drawStation() {
         let d;
         try { d = await getJSON('/api/pages/station'); } catch (e) { failed($('answer'), e); return false; }
@@ -190,7 +198,8 @@
                 .filter(Boolean).join('  ') }),
             el('div', { cls: 'acts' }, waiting ? null
                 : el('button', { text: 'Check again', attr: { type: 'button' }, click: checkAgain })));
-        $('problems').replaceChildren(...d.faults.map(p => problemCard(p, 'attention')),
+        $('problems').replaceChildren(d.setup && d.setup.new_station ? newStation(d.setup) : '',
+                                      ...d.faults.map(p => problemCard(p, 'attention')),
                                       ...d.watch.map(p => problemCard(p, 'watch')));
         $('strips').replaceChildren(...d.lines.map(l => el('div', null,
             l.href ? el('b', null, link(l.href, l.name)) : el('b', { text: l.name }),
@@ -200,10 +209,95 @@
         $('folds').replaceChildren(checks(d.stages), programs(d.rows), disk(d.storage),
             fold('older', 'The older pages', 'until this page holds all they do',
                 el('ul', { cls: 'fold-list' },
+                    el('li', null, link('/setup', 'Setup, the four steps of a new station')),
                     el('li', null, link('/static/home.html', 'Station, with viewers and versions')),
                     el('li', null, link('/check', 'Check, with configuration rules')),
                     el('li', null, link('/static/index.html', 'Status of the timing data')))));
         return waiting;
+    }
+
+    // ── Setup: a new station's four steps ───────────────────────────────
+    const FOUND = { ok: 'works', wait: 'not yet', FAIL: 'needs attention', '--': 'not here' };
+    const STATE = { ok: 'ok', wait: 'watch', FAIL: 'attention', '--': 'none' };
+
+    function found(m) {
+        return el('span', { cls: `mark ${STATE[m] || 'none'}`, text: FOUND[m] || m });
+    }
+
+    function step(n, title, state, ...kids) {
+        return el('section', { cls: 'part', attr: { id: `step${n}` } },
+            el('h2', null, `${n}. ${title} `, state ? found(state) : null), ...kids);
+    }
+
+    function found_table(lines) {
+        return table(['', 'Result', 'What the station found'], lines.map(l => [l.label, found(l.mark),
+            el('span', null, l.text, l.fix ? cli(l.fix) : null)]));
+    }
+
+    function list(items) {
+        return el('ul', { cls: 'fold-list' }, ...items.map(t => el('li', { text: t })));
+    }
+
+    function configureStep(d) {
+        const c = d.configure, by = c.confirmed;
+        return step(1, 'Who and where this station is', c.state,
+            table(['', 'This station says', 'It came from'], c.facts.map(f =>
+                [f.name, f.value || 'not set', f.from])),
+            c.problems.length ? el('div', null, el('p', { cls: 'warn', text: 'Fix this first:' }),
+                                   list(c.problems)) : null,
+            by ? el('p', { cls: 'age', text: `Confirmed at ${by.at}.` })
+               : d.new_station && !c.problems.length
+                   ? el('div', null, el('p', { cls: 'age', text: 'If all of this is right, say so.  The station then starts ' +
+                       'keeping what it decodes.  It still sends nothing.' }), cli(c.command)) : null,
+            ...c.facts.filter(f => f.command && f.command.startsWith('smd '))
+                .map(f => el('div', { cls: 'say' }, el('p', { cls: 'note', text: `To set the ${f.name}:` }), cli(f.command))),
+            c.redo_on_host ? el('p', { cls: 'note say', text: 'Is something wrong?  At the station\'s own screen, log in and ' +
+                       'choose to change its settings, or type sigmond-setup --reconfigure.' })
+                 : el('p', { cls: 'note say', text: 'Is something wrong?  Ask the person who helps you with this station.' }));
+    }
+
+    function uploadsStep(d) {
+        const u = d.uploads, on = d.switch.state === 'upload';
+        const when = x => (on ? (x.arrived ? `arrived ${x.arrived}` : 'nothing yet') : 'waits for you');
+        const kids = [table(['What', 'Goes to', on ? 'Last arrival' : 'Now'],
+            u.destinations.map(x => [x.what, x.where, when(x)]))];
+        if (on) {
+            kids.unshift(el('p', { cls: 'age', text: 'This station sends its data.  Spots take up to 30 minutes ' +
+                'to arrive the first time.  Data for PSWS goes once a day, after midnight UTC.' }));
+        } else if (u.blocked.length) {
+            kids.unshift(el('p', { cls: 'age', text: 'Not ready to send.  First:' }), list(u.blocked));
+        } else {
+            kids.unshift(el('p', { cls: 'age', text: 'Nothing has left this station yet, except its own health report.  ' +
+                'You decide when that changes.  What it has stored so far goes too.' }));
+            if (u.doubts.length) {
+                kids.push(el('p', { cls: 'age', text: `Look again at these before you decide: ${u.doubts.join(', ')}.  ` +
+                    'They don\'t stop you.' }));
+            }
+            kids.push(el('p', { cls: 'age', text: 'To start sending:' }), cli(u.command),
+                el('p', { cls: 'note say', text: 'Not ready?  Do nothing.  The station keeps recording, and you can come back.  ' +
+                    'It drops the oldest spots in time, so don\'t leave it for weeks.' }));
+        }
+        return step(4, on ? 'Uploads' : 'Decide about sending', null, ...kids);
+    }
+
+    async function drawSetup() {
+        let d;
+        try { d = await getJSON('/api/pages/setup'); } catch (e) { failed($('answer'), e); return false; }
+        identity(d.identity);
+        $('answer').replaceChildren(el('h1', { text: d.sentence }),
+            el('p', { cls: 'age', text: d.available
+                ? `Looked ${ago(d.age_s)}.  This page keeps looking while it stays open.` : d.detail }),
+            d.available && d.configure.redo_on_host ? el('p', { cls: 'note', text: 'This page gives commands to type.  ' +
+                'At the station\'s own screen, type sigmond-vm and a space before each one that starts with smd.' }) : '');
+        $('steps').replaceChildren(...(d.available ? [configureStep(d),
+            step(2, 'Sensors', d.sensors.state, found_table(d.sensors.lines)),
+            step(3, 'Data in this station\'s own store', d.data.state, found_table(d.data.lines),
+                el('p', { cls: 'note say', text: 'These lines say that recent data arrived under the right name.  ' +
+                    'They don\'t judge its scientific quality.' })),
+            uploadsStep(d),
+            el('div', { cls: 'say' }, el('p', { cls: 'note', text: 'To see these four steps in a terminal:' }),
+                cli('smd setup'))] : []));
+        return true;
     }
 
     // ── Science ─────────────────────────────────────────────────────────
@@ -1083,6 +1177,15 @@
 
     const page = document.body.dataset.page;
     if (page === 'station_page') repeat(drawStation);
+    if (page === 'setup') {
+        // Someone may be moving an antenna: look every 15 s, for as long as
+        // the page stays in front.
+        const look = async () => {
+            if (!document.hidden) await drawSetup();
+            setTimeout(look, 15000);
+        };
+        look();
+    }
     if (page === 'science') repeat(drawScience);
     if (page === 'frame') drawFrame();
 })();

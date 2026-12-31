@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 from station_web.config import config
 from station_web.errors import internal_error
 from station_web.security import same_origin
-from station_web.services import science_list, station_answer, station_summary, sun_answer
+from station_web.services import science_list, setup_answer, station_answer, station_summary, sun_answer
 from station_web.services import timing_answer, timing_authority, watch_rows, wwvb_phase_answer
 
 logger = logging.getLogger(__name__)
@@ -24,9 +24,19 @@ def station():
     try:
         summary, check, reg = _facts()
         return station_answer.build(summary, check, reg) | {
-            "stages": check["stages"], "rows": summary["rows"], "storage": summary["storage"]}
+            "stages": check["stages"], "rows": summary["rows"], "storage": summary["storage"],
+            "setup": setup_answer.front(config)}
     except Exception as e:
         raise internal_error(logger, "station answer", e)
+
+
+@router.get("/setup")
+def setup():
+    """A new station's four steps, as sigmond's `smd setup` found them."""
+    try:
+        return setup_answer.answer(config)
+    except Exception as e:
+        raise internal_error(logger, "setup steps", e)
 
 
 @router.get("/science")
