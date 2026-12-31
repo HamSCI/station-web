@@ -18,10 +18,13 @@ import tomllib
 logger = logging.getLogger(__name__)
 
 DEFAULT_CONFIG_PATH = Path("/etc/station-web/config.toml")
+DEFAULT_DASHBOARD_URL = "http://127.0.0.1:8000/frc"
 DEFAULT_DATA_ROOT = Path("/var/lib/timestd")
 DEFAULT_AUTHORITY_PATH = Path("/run/hf-timestd/authority.json")
 DEFAULT_SNAPSHOT_DIR = Path("/run/sigmond/snapshot")
 DEFAULT_SNAPSHOT_REQUEST_DIR = Path("/run/sigmond/snapshot-request")
+DEFAULT_WATCH_DIR = Path("/run/sigmond/watch")
+DEFAULT_WATCH_REQUEST_DIR = Path("/run/sigmond/watch-request")
 #: A docs folder named by sigmond's snapshot counts only under this path.
 DEFAULT_DOCS_ALLOWED_BASE = Path("/opt/git/sigmond")
 DEFAULT_DOCS_ROOTS = [
@@ -51,6 +54,15 @@ def grid_centre(grid: str) -> tuple[float, float] | None:
             lon + (ord(g[4]) - 97) * 2 / 24 + 1 / 24)
 
 
+def grid_square(lat: float, lon: float) -> str:
+    """The 6-character Maidenhead square that holds a position."""
+    lon = min(max(lon + 180.0, 0.0), 359.999999)
+    lat = min(max(lat + 90.0, 0.0), 179.999999)
+    return (chr(65 + int(lon // 20)) + chr(65 + int(lat // 10))
+            + str(int(lon % 20 // 2)) + str(int(lat % 10))
+            + chr(97 + int(lon % 2 * 12)) + chr(97 + int(lat % 1 * 24)))
+
+
 def resolve_config_path() -> Path:
     env = os.environ.get("STATION_WEB_CONFIG")
     return Path(env).resolve() if env else DEFAULT_CONFIG_PATH
@@ -69,15 +81,18 @@ class Settings:
 
     @property
     def station_metadata(self) -> dict:
+        # The pages answer anyone, so the position every router reads is the centre of the
+        # station's 6-character square, within about 5 km, and never the exact one.  hf-timestd
+        # does the timing from its own configuration.  With no real position (absent, or the 0,0
+        # the wizard writes) the configured grid's centre stands in, or every page would draw
+        # the station at 0,0 (N8UR, 2026-11-14).
         s = self.station
         lat = float(s.get("latitude", 0.0) or 0.0)
         lon = float(s.get("longitude", 0.0) or 0.0)
-        # A grid with no real position (absent, or the 0,0 the wizard writes) stands at its
-        # square's centre; otherwise every page drew the station at 0,0 (N8UR, 2026-11-14).
-        if lat == 0.0 and lon == 0.0:
-            centre = grid_centre(s.get("grid_square", ""))
-            if centre:
-                lat, lon = centre
+        square = s.get("grid_square", "") if lat == 0.0 and lon == 0.0 else grid_square(lat, lon)
+        centre = grid_centre(square)
+        if centre:
+            lat, lon = round(centre[0], 4), round(centre[1], 4)
         return {
             "callsign": s.get("callsign", ""),
             "grid_square": s.get("grid_square", ""),
@@ -126,6 +141,16 @@ class Settings:
         return Path((self.raw.get("status", {}) or {}).get(
             "snapshot_request_dir", DEFAULT_SNAPSHOT_REQUEST_DIR))
 
+    # ── sigmond's watch feed: rows out, and a request file in ──
+    @property
+    def watch_dir(self) -> Path:
+        return Path((self.raw.get("watch", {}) or {}).get("dir", DEFAULT_WATCH_DIR))
+
+    @property
+    def watch_request_dir(self) -> Path:
+        return Path((self.raw.get("watch", {}) or {}).get(
+            "request_dir", DEFAULT_WATCH_REQUEST_DIR))
+
     @property
     def fusion_dir(self) -> Path:
         return self.data_root / "phase2" / "fusion"
@@ -144,6 +169,18 @@ class Settings:
     @property
     def web_port(self) -> int:
         return int((self.raw.get("web", {}) or {}).get("port", 8000))
+
+    # ── the FRC contesting dashboard, which nginx serves at /frc/ ──
+    @property
+    def dashboard_url(self) -> str:
+        """Where station-web itself reads the dashboard: loopback only."""
+        return str((self.raw.get("pages", {}) or {}).get("dashboard_url",
+                                                          DEFAULT_DASHBOARD_URL))
+
+    @property
+    def contesting_url(self) -> str:
+        """Where the reader's browser finds the dashboard."""
+        return str((self.raw.get("pages", {}) or {}).get("contesting_url", "/frc/"))
 
     @property
     def docs_roots(self) -> list[dict[str, Any]]:

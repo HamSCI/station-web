@@ -17,12 +17,16 @@ FORBIDDEN_IMPORTS = {
     "websockets": "no outbound connections",
 }
 
-#: The one sanctioned outbound HTTP: the viewer front door (Plan 2) proxies
+#: Two modules may speak HTTP, and only to this station's own loopback.
+#: sun_answer reads the space-weather summary the FRC dashboard already keeps
+#: (redesign, "These readings already reach the station"); it refuses any
+#: address that is not a numeric loopback (test_sun_answer.py).
+#: The other is the viewer front door (Plan 2) proxies
 #: a local viewer's own traffic to 127.0.0.1 at a port from the viewers
-#: snapshot, its WebSockets included.  Only this module may import httpx
-#: or websockets.
+#: snapshot, its WebSockets included.
 OUTBOUND_HTTP_ALLOWED = {("services/viewer_proxy.py", "httpx"),
-                         ("services/viewer_proxy.py", "websockets")}
+                         ("services/viewer_proxy.py", "websockets"),
+                         ("services/sun_answer.py", "httpx")}
 #: The one coroutine router: the viewer proxy waits on sockets, not on the
 #: disk, and a threadpool slot per open viewer stream would starve /health.
 #: Its one disk read (the snapshot) goes through run_in_threadpool.

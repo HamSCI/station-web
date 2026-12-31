@@ -57,7 +57,8 @@ def _paths(client):
 
 
 def test_router_lists():
-    assert appmod.CORE_ROUTERS == ("docs", "grape", "timing", "status", "features", "viewer", "commands")
+    assert appmod.CORE_ROUTERS == ("docs", "grape", "timing", "status", "features", "viewer", "commands",
+                                   "pages")
     assert appmod.SCIENCE_ROUTERS == (
         "station", "stations", "health", "metrology", "stability", "propagation",
         "space_weather", "correlations", "physics", "tec", "tid", "dashboard", "phase",
@@ -200,7 +201,7 @@ def test_unit_runs_without_timestd():
     assert not any(line.startswith("Group=") for line in text.splitlines())
     assert "ExecStartPre=+/opt/git/sigmond/station-web/scripts/ensure-groups.sh" in text
     assert "ReadOnlyPaths=-/var/lib/timestd /opt/git/sigmond" in text
-    assert "ReadWritePaths=-/var/lib/timestd/phase2 -/run/sigmond/snapshot-request" in text
+    assert "ReadWritePaths=-/var/lib/timestd/phase2 -/run/sigmond/snapshot-request -/run/sigmond/watch-request" in text
 
 
 def test_pyproject_core_has_no_science():

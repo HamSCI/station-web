@@ -1,9 +1,7 @@
 """Six pages instead of thirteen (stage 2 design §6), and the products §7 adds.
 
-- NAV_ITEMS lists exactly Status, Timing, Propagation, Ionosphere, Test
-  signal and GRAPE; Documentation and Commands close the top bar on every
-  station, and the site footer that held them is gone (Michael, 2026-10-29:
-  in the bar, not small links at the bottom).
+- NAV_ITEMS lists the places a reader can go (redesign, 2026-12-27): Station,
+  Contesting, Science and Docs.  Listen and This machine join when built.
 - Every old URL keeps working: it redirects to the section it became, and
   its nav entry lights up.  No page is left without a nav entry, a
   redirect, or a link from a page that has one.
@@ -48,47 +46,42 @@ def _run(expr_js: str, *extra: str):
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
-SIX = ["Station", "Check", "Status", "Timing", "Propagation", "Ionosphere", "Test signal", "GRAPE",
-       "Contesting", "Documentation", "Commands"]
+PLACES = [["Station", "/"], ["Contesting", "/contesting"], ["Science", "/science"],
+          ["Docs", "/static/docs.html"]]
 
 # old URL -> (where it lands, the nav label it lights up)
 RETIRED = {
-    "phase.html": ("/static/ionosphere.html#phase", "Ionosphere"),
-    "dtec.html": ("/static/ionosphere.html#dtec", "Ionosphere"),
-    "ionogram.html": ("/static/propagation.html#time-of-flight", "Propagation"),
-    "chrony.html": ("/static/metrology.html#chrony", "Timing"),
-    "station.html": ("/static/propagation.html", "Propagation"),
+    "phase.html": ("/static/ionosphere.html#phase", "Science"),
+    "dtec.html": ("/static/ionosphere.html#dtec", "Science"),
+    "ionogram.html": ("/static/propagation.html#time-of-flight", "Science"),
+    "chrony.html": ("/static/metrology.html#chrony", "Science"),
+    "station.html": ("/static/propagation.html", "Science"),
 }
 
 
 # ── the nav and the footer ───────────────────────────────────────────────
 
 @needs_node
-def test_nav_holds_the_core_and_science_pages():
-    items = _run("NAV_ITEMS.concat(SCIENCE_NAV_ITEMS, TRAILING_NAV_ITEMS).map(i => [i.label, i.href])")
-    assert [label for label, _ in items] == SIX
-    for _, href in items:
-        assert href in ("/", "/check", "/commands", "/frc/") or (STATIC / href.removeprefix("/static/")).is_file(), href
+def test_nav_holds_the_places():
+    assert _run("NAV_ITEMS.map(i => [i.label, i.href])") == PLACES
 
 
-@needs_node
-def test_documentation_and_commands_close_the_top_bar():
-    core, full = _run("[siteNavHTML('/', false), siteNavHTML('/')]")
-    for nav in (core, full):
-        assert 'href="/static/docs.html"' in nav and ">Documentation<" in nav
-        assert 'href="/commands"' in nav
-        assert nav.rstrip().endswith(">Commands</a>"), "Commands is the bar's last entry"
-        assert nav.index(">Documentation<") < nav.index(">Commands<")
+def test_docs_and_commands_link_to_each_other():
+    """Commands left the bar for the Docs place, so Docs must lead there."""
+    assert 'href="/commands"' in (STATIC / "docs.html").read_text()
 
 
-@needs_node
-def test_contesting_links_to_the_frc_dashboard_on_every_station():
-    # Michael, 2026-12-24: "Always show the link".  nginx serves the FRC
-    # contesting dashboard at /frc/ beside station-web.
-    core, full = _run("[siteNavHTML('/', false), siteNavHTML('/')]")
-    for nav in (core, full):
-        assert 'href="/frc/"' in nav and ">Contesting<" in nav
-        assert nav.index(">Contesting<") < nav.index(">Documentation<")
+def test_docs_page_puts_help_first_and_the_maintainers_list_last():
+    """Michael, 2026-12-29: the Commands link stands out under the tabs, and the
+    list with its edit dates goes to the end of the page."""
+    body = (STATIC / "docs.html").read_text().split("<body>")[1].split("<script>")[0]
+    order = ["data-site-nav", 'class="commands-card" href="/commands"',
+             'id="doc-content"', 'id="all-documents"', 'id="docs-show-all"',
+             'id="docs-group-by"', 'id="doc-browser"']
+    at = [body.index(x) for x in order]
+    assert at == sorted(at)
+    assert body.count('href="/commands"') == 1
+    assert "DocsBrowser.factsLast(" in (STATIC / "docs.html").read_text()
 
 
 @needs_node
@@ -98,21 +91,16 @@ def test_no_site_footer_remains():
 
 
 @needs_node
-@pytest.mark.parametrize("page,label", [
-    ("ionosphere.html", "Ionosphere"), ("propagation.html", "Propagation"),
-    ("metrology.html", "Timing"), ("health.html", "Status"),
-    ("test_signal.html", "Test signal"), ("grape.html", "GRAPE"),
-] + [(p, lab) for p, (_, lab) in RETIRED.items()])
-def test_each_url_lights_up_its_nav_entry(page, label):
-    html = _run(f"siteNavHTML('/static/{page}')")
-    current = re.findall(r'aria-current="page">([^<]+)</a>', html)
-    assert current == [label], (page, current)
-
-
-@needs_node
-def test_phase_route_lights_up_ionosphere():
-    html = _run("siteNavHTML('/phase')")
-    assert re.findall(r'aria-current="page">([^<]+)</a>', html) == ["Ionosphere"]
+@pytest.mark.parametrize("path,label", [
+    ("/check", "Station"), ("/static/index.html", "Station"), ("/static/health.html", "Station"),
+    ("/static/ionosphere.html", "Science"), ("/static/propagation.html", "Science"),
+    ("/static/metrology.html", "Science"), ("/static/test_signal.html", "Science"),
+    ("/static/grape.html", "Science"), ("/phase", "Science"), ("/science/timing", "Science"),
+    ("/science", "Science"), ("/commands", "Docs"), ("/contesting", "Contesting"),
+] + [(f"/static/{p}", lab) for p, (_, lab) in RETIRED.items()])
+def test_each_url_lights_up_its_place(path, label):
+    html = _run(f"siteNavHTML('{path}')")
+    assert re.findall(r'aria-current="page">([^<]+)</a>', html) == [label], path
 
 
 # ── old URLs ─────────────────────────────────────────────────────────────
@@ -159,8 +147,10 @@ def test_every_static_page_is_served(client, page):
 def test_no_orphan_pages():
     """Each page has a nav entry, redirects, or is linked from a page that has one."""
     nav_src = COMMON.read_text()
-    nav_hrefs = set(re.findall(r"href: '/static/([\w.]+)'", nav_src)) | {"index.html", "home.html", "check.html", "commands.html"}
-    linked = set()
+    nav_hrefs = set(re.findall(r"href: '/static/([\w.]+)'", nav_src)) | {"index.html", "home.html", "check.html", "commands.html",
+        "station_page.html", "science.html", "frame.html", "setup.html", "path.html"}     # served at /, /science, /contesting, /setup and /path
+    from station_web.services.science_list import PAGES as SCIENCE
+    linked = {h.removeprefix("/static/") for pg in SCIENCE for _, h in pg["links"]}
     for p in nav_hrefs:
         if (STATIC / p).is_file():
             linked |= set(re.findall(r'href="/static/([\w.]+)', (STATIC / p).read_text()))

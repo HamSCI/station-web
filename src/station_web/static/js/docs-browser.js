@@ -114,10 +114,13 @@
         return out;
     }
 
-    // Land on sigmond's INDEX.md when the station has it; else the view's first page.
+    // Land on sigmond's front door, README.md, which asks a reader who they are
+    // and sends them on; else on its INDEX.md; else on the view's first page.
     function firstEntry(data, prefs) {
         const sig = visibleRoots(data).find(r => r.name === 'sigmond' && r.present);
-        if (sig && (sig.documents || []).some(isIndex)) return { root: 'sigmond', doc: 'INDEX.md' };
+        const names = sig ? (sig.documents || []).map(d => d.name) : [];
+        const door = ['README.md', 'INDEX.md'].find(n => names.includes(n));
+        if (door) return { root: 'sigmond', doc: door };
         for (const g of groups(data, prefs)) {
             const e = g.main[0] || (g.sections[0] && g.sections[0][1][0]);
             if (e) return { root: e[0].name, doc: e[1].name };
@@ -254,6 +257,16 @@
         });
     }
 
-    window.DocsBrowser = { render, firstEntry, loadPrefs, savePrefs, resolveDocLink, rewriteLinks,
+    // A document opens with a box of facts for whoever maintains it (audience,
+    // status, the commit it was checked against).  The reader gets it last.
+    function factsLast(container) {
+        const box = [...container.children].find(n => /^blockquote$/i.test(n.tagName || ''));
+        if (!box || !/^\s*Audience:/.test(box.textContent)) return false;
+        box.className = 'doc-facts';
+        container.appendChild(box);
+        return true;
+    }
+
+    window.DocsBrowser = { render, firstEntry, loadPrefs, savePrefs, resolveDocLink, rewriteLinks, factsLast,
                            DEFAULT_PREFS };
 })();

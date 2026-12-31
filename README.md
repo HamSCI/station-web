@@ -7,7 +7,8 @@ products hf-timestd, hamsci-physics and gnss-vtec write under
 It reads. It never runs a shell and never reaches the network. Beyond
 the products directory it reads only the snapshots sigmond publishes in
 `/run/sigmond/snapshot`, and writes one request file in
-`/run/sigmond/snapshot-request` to ask for a fresh one. Sigmond owns
+`/run/sigmond/snapshot-request` to ask for a fresh one, and into
+`/run/sigmond/watch-request` while a client page shows live rows. Sigmond owns
 station management; station-web shows the science.
 
 The top bar on every page links to Documentation and to Commands. The

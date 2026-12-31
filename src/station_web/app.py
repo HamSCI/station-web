@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from station_web.config import Settings
 from station_web.control_socket import ControlSocketServer
 from station_web.services import viewer_proxy
+from station_web.services.science_list import PAGES
 
 try:
     from systemd import daemon as systemd_daemon
@@ -24,6 +25,7 @@ except ImportError:                                 # pragma: no cover
     systemd_daemon = None
 
 logger = logging.getLogger(__name__)
+SCIENCE_KEYS = frozenset(p["key"] for p in PAGES)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 #: Snapshot served by the control socket.  Task 11 refreshes ``products``.
@@ -98,11 +100,30 @@ def create_app(settings: Settings, control_socket: Path | None = Path("/run/stat
 
     @app.get("/", response_class=HTMLResponse)
     async def root():
-        return page("home.html")
+        return page("station_page.html")
+
+    @app.get("/science", response_class=HTMLResponse)
+    @app.get("/science/{key}", response_class=HTMLResponse)
+    async def science_page(key: str = ""):
+        if key and key not in SCIENCE_KEYS:
+            return HTMLResponse("<h1>station-web</h1><p>no such page</p>", status_code=404)
+        return page("science.html")
+
+    @app.get("/contesting", response_class=HTMLResponse)
+    async def contesting_page():
+        return page("frame.html")
 
     @app.get("/check", response_class=HTMLResponse)
     async def check_page():
         return page("check.html")
+
+    @app.get("/setup", response_class=HTMLResponse)
+    async def setup_page():
+        return page("setup.html")
+
+    @app.get("/path", response_class=HTMLResponse)
+    async def path_page():
+        return page("path.html")
 
     @app.get("/commands", response_class=HTMLResponse)
     async def commands_page():
@@ -128,7 +149,8 @@ def create_app(settings: Settings, control_socket: Path | None = Path("/run/stat
 
 #: Routers every station serves.  They need nothing scientific, so an import
 #: failure among them is a defect and stays fatal.
-CORE_ROUTERS = ("docs", "grape", "timing", "status", "features", "viewer", "commands")
+CORE_ROUTERS = ("docs", "grape", "timing", "status", "features", "viewer", "commands",
+                "pages")
 #: Routers that need hamsci-dsp, hamsci-physics and numpy/scipy (the
 #: ``science`` extra).  A station without them skips these routers.
 SCIENCE_ROUTERS = ("station", "stations", "health", "metrology", "stability", "propagation",

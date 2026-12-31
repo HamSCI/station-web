@@ -90,6 +90,18 @@
         }
         .doc-selector select:focus { outline: none; border-color: #3b82f6; }
         
+        /* The way to the Commands page: the first thing under the tabs. */
+        .commands-card { display: block; margin-bottom: 24px; padding: 18px 24px; border-radius: 12px;
+            background: rgba(59, 130, 246, 0.18); border: 2px solid #3b82f6; text-decoration: none; }
+        .commands-card:hover, .commands-card:focus-visible { background: rgba(59, 130, 246, 0.32); }
+        .commands-card-title { display: block; font-size: 22px; font-weight: 600; color: #f1f5f9; }
+        .commands-card-title::after { content: ' \2192'; }
+        .commands-card-text { display: block; margin-top: 4px; font-size: 15px; color: #cbd5e1; }
+        .doc-content .doc-facts { margin-top: 40px; font-size: 13px; }
+        .db-jump { color: #93c5fd; font-size: 14px; }
+        .all-documents { margin-top: 40px; }
+        .all-documents h2 { font-size: 20px; color: #f1f5f9; margin-bottom: 4px; }
+
         /* Document browser (js/docs-browser.js) */
         .doc-browser { background: rgba(30, 41, 59, 0.6); border: 1px solid #334155; border-radius: 12px;
             padding: 12px 20px; margin-bottom: 24px; max-height: 420px; overflow-y: auto; font-size: 14px; }
@@ -156,18 +168,18 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>📚 Living Documentation</h1>
-            <div class="header-subtitle">Documentation with real-time data — see theory meet reality</div>
+            <h1>Docs</h1>
+            <div class="header-subtitle">How to run this station, and what its data means</div>
             <nav class="nav" data-site-nav aria-label="Site"></nav>
         </div>
         
         <div class="doc-container">
+            <a class="commands-card" href="/commands">
+                <span class="commands-card-title">Every command, and what it does</span>
+                <span class="commands-card-text">Search every command you can type on this station.</span>
+            </a>
+
             <div class="doc-selector">
-                <label class="db-toggle"><input type="checkbox" id="docs-show-all"> Show everything</label>
-                <select id="docs-group-by" aria-label="Group documents by">
-                    <option value="component">Group by component</option>
-                    <option value="audience">Group by audience</option>
-                </select>
                 <select id="section-select" onchange="scrollToSection(this.value)">
                     <option value="">Jump to section...</option>
                 </select>
@@ -175,10 +187,7 @@
                     <div class="refresh-dot"></div>
                     <span>Live data updates every 5s</span>
                 </div>
-            </div>
-            
-            <div class="doc-browser" id="doc-browser">
-                <p class="db-note">Loading the document list...</p>
+                <a class="db-jump" href="#all-documents">All documents</a>
             </div>
 
             <div class="doc-content" id="doc-content">
@@ -187,6 +196,23 @@
                     <p style="margin-top: 16px;">Loading documentation...</p>
                 </div>
             </div>
+
+            <!-- Last on the page: the ages here serve whoever maintains the
+                 documents, not a reader looking for help (Michael, 2026-12-29). -->
+            <section class="all-documents" id="all-documents" aria-labelledby="all-documents-head">
+                <h2 id="all-documents-head">All documents</h2>
+                <p class="db-note">Everything installed on this station, and which pages have gone long without an edit.</p>
+                <div class="doc-selector">
+                    <label class="db-toggle"><input type="checkbox" id="docs-show-all"> Show everything</label>
+                    <select id="docs-group-by" aria-label="Group documents by">
+                        <option value="component">Group by component</option>
+                        <option value="audience">Group by audience</option>
+                    </select>
+                </div>
+                <div class="doc-browser" id="doc-browser">
+                    <p class="db-note">Loading the document list...</p>
+                </div>
+            </section>
         </div>
     </div>
     
@@ -363,6 +389,7 @@
             // less-trusted tree (e.g. anything a non-operator can write to).
             const html = marked.parse(markdown);
             document.getElementById('doc-content').innerHTML = html;
+            DocsBrowser.factsLast(document.getElementById('doc-content'));
             
             // Add IDs to all headings for navigation - match with API section IDs
             const headings = document.querySelectorAll('#doc-content h1, #doc-content h2, #doc-content h3, #doc-content h4, #doc-content h5, #doc-content h6');

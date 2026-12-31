@@ -257,6 +257,15 @@ def test_landing_opens_sigmond_index_when_present():
     assert out == {"root": "sigmond", "doc": "INDEX.md"}
 
 
+def test_landing_prefers_the_front_door_to_the_index():
+    sig = _root("sigmond", [_doc("INDEX.md", indexed=True), _doc("README.md", indexed=True)])
+    out = _run("", f"DocsBrowser.firstEntry({json.dumps(_data([sig]))}, {json.dumps(DEFAULT)})")
+    assert out == {"root": "sigmond", "doc": "README.md"}
+    nested = _root("sigmond", [_doc("INDEX.md", indexed=True), _doc("operator/README.md", indexed=True)])
+    out = _run("", f"DocsBrowser.firstEntry({json.dumps(_data([nested]))}, {json.dumps(DEFAULT)})")
+    assert out == {"root": "sigmond", "doc": "INDEX.md"}
+
+
 def test_landing_without_sigmond_opens_the_first_listed_root():
     hidden = _root("checks", [_doc("INDEX.md", indexed=True)], listed=False)
     other = _root("callhash", [_doc("spec.md", indexed=True), _doc("INDEX.md", indexed=True)])
@@ -314,3 +323,25 @@ function click(a, over) { const ev = Object.assign({ button: 0, prevented: false
     assert wired == [True, True, False, False, False]
     assert plain == [True, [["sigmond", "glossary.md", "terms"]]]
     assert ctrl == [False, []] and middle == [False, []]
+
+
+# --- the maintainer's box goes last ----------------------------------------
+
+def _facts_last(nodes):
+    body = ("const c = { children: " + json.dumps(nodes) + ","
+            " appendChild(n) { this.children = this.children.filter(x => x !== n).concat([n]); } };\n"
+            "const moved = DocsBrowser.factsLast(c);")
+    return _run(body, "[moved, c.children.map(n => n.textContent)]")
+
+
+def test_the_facts_box_moves_to_the_end():
+    p = {"tagName": "P", "textContent": "Pick the door."}
+    box = {"tagName": "BLOCKQUOTE", "textContent": "\nAudience: all Status: current"}
+    assert _facts_last([box, p]) == [True, ["Pick the door.", box["textContent"]]]
+
+
+def test_an_ordinary_quotation_stays_where_it_is():
+    p = {"tagName": "P", "textContent": "after"}
+    quote = {"tagName": "BLOCKQUOTE", "textContent": "Never run sudo smd.  Audience: all"}
+    assert _facts_last([quote, p]) == [False, [quote["textContent"], "after"]]
+    assert _facts_last([p]) == [False, ["after"]]

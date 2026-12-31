@@ -156,3 +156,118 @@ def test_aliases_show_under_the_program_title():
                 _prog("alpha", [_cmd("alpha go")], aliases=[])])
     out = _render(ref, "byClass(box, 'cmd-aliases').map(text)")
     assert out == ["also: timestd, ts"]
+
+
+TREE = _ref([
+    _prog("smd", [_cmd("smd", help="the manager", description="long text"),
+                  _cmd("smd admin", help="maintenance"),
+                  _cmd("smd admin sdr", help="cards"),
+                  _cmd("smd admin sdr list", help="show each card",
+                       arguments=[{"name": "json", "flags": ["--json"], "kind": "option",
+                                   "help": "machine form", "choices": None, "default": None,
+                                   "required": False, "nargs": None, "metavar": None}]),
+                  _cmd("smd check", help="does this station work")]),
+    _prog("hf-tec", [_cmd("hf-tec", help="hf-tec"), _cmd("hf-tec run now", help="go")])])
+
+VIEW = """
+const shown = () => all(box, n => n.tag === 'details' && n.attrs.id && !n.hidden).map(n => n.attrs.id);
+const open = () => all(box, n => n.tag === 'details' && n.attrs.id && n.open).map(n => n.attrs.id);
+"""
+
+
+def _tree(body, expr):
+    return _run(f"CommandsPage.renderReference(box, {json.dumps(TREE)}, {{}});" + VIEW + body, expr)
+
+
+def test_the_page_opens_as_a_closed_list_of_programs():
+    out = _tree("", "[box.children.filter(n => n.attrs.id).map(n => [n.tag, n.attrs.id]), open(),"
+                    " byClass(box, 'cmd-count').map(text), byClass(box, 'cmd-closing').map(n => [n.tag, !!n.open])]")
+    assert out[0] == [["details", "program-smd"], ["details", "program-hf-tec"]]
+    assert out[1] == []
+    assert out[2] == ["4 commands", "1 command"]
+    assert out[3] == [["details", False]] * 2
+
+
+def test_subcommands_nest_inside_their_parent_under_a_short_name():
+    out = _tree("const at = id => all(box, n => n.attrs.id === id)[0];",
+                "[all(at('smd-admin-sdr'), n => n.attrs.id === 'smd-admin-sdr-list').length,"
+                " all(at('smd-check'), n => n.attrs.id === 'smd-admin').length,"
+                " byClass(at('smd-admin-sdr-list'), 'cmd-name').map(text),"
+                " byClass(at('smd-admin-sdr-list'), 'cmd-path').map(text),"
+                " byClass(at('hf-tec-run-now'), 'cmd-name').map(text)]")
+    assert out == [1, 0, ["list"], ["smd admin sdr list"], ["run now"]]
+
+
+def test_a_child_recorded_before_its_parent_still_nests():
+    ref = _ref([_prog("a", [_cmd("a b c"), _cmd("a b"), _cmd("a")])])
+    out = _render(ref, "all(all(box, n => n.attrs.id === 'a-b')[0], n => n.attrs.id === 'a-b-c').length")
+    assert out == 1
+
+
+def test_a_link_opens_its_command_and_everything_around_it():
+    out = _tree("const hit = CommandsPage.openTo('smd-admin-sdr-list');",
+                "[hit.attrs.id, open(), CommandsPage.openTo('nope')]")
+    assert out == ["smd-admin-sdr-list",
+                   ["program-smd", "smd-admin", "smd-admin-sdr", "smd-admin-sdr-list"], None]
+
+
+def test_a_link_to_a_program_or_its_root_command_opens_the_program():
+    for name in ("smd", "program-smd"):
+        assert _tree(f"CommandsPage.openTo('{name}');", "open()") == ["program-smd"]
+
+
+def test_search_leaves_matches_and_their_parents():
+    out = _tree("const n = CommandsPage.applyFilter('SDR --json');", "[n, shown(), open()]")
+    assert out == [1, ["program-smd", "smd-admin", "smd-admin-sdr", "smd-admin-sdr-list"],
+                   ["program-smd", "smd-admin", "smd-admin-sdr"]]
+
+
+def test_search_hides_the_details_of_a_parent_that_did_not_match():
+    out = _tree("CommandsPage.applyFilter('card');",
+                "byClass(box, 'cmd-own').filter(n => !n.hidden).map(n => text(byClass(n, 'cmd-path')[0]))")
+    assert out == ["smd admin sdr", "smd admin sdr list"]
+
+
+def test_clearing_the_search_puts_the_tree_back():
+    out = _tree("CommandsPage.openTo('smd-check'); CommandsPage.applyFilter('car');"
+                " CommandsPage.applyFilter('card'); CommandsPage.applyFilter('');",
+                "[open(), shown().length, byClass(box, 'cmd-own').some(n => n.hidden),"
+                " byClass(box, 'cmd-count').map(text)]")
+    assert out == [["program-smd", "smd-check"], 7, False, ["4 commands", "1 command"]]
+
+
+def test_a_search_that_matches_too_much_keeps_programs_closed():
+    ref = _ref([_prog("p", [_cmd(f"p c{i}") for i in range(61)])])
+    out = _render(ref, "[CommandsPage.applyFilter('p'), all(box, n => n.open).length,"
+                       " CommandsPage.applyFilter('c60'), all(box, n => n.open).length]")
+    assert out == [61, 0, 1, 1]
+
+
+def test_close_all_closes_everything():
+    assert _tree("CommandsPage.openTo('smd-admin-sdr-list'); CommandsPage.closeAll();", "open()") == []
+
+
+def test_heading_hits_fold_into_one_row_and_leave_commands_to_the_tree():
+    idx = [{"kind": "command", "text": "smd check", "context": "", "flags": "", "href": "/a"},
+           {"kind": "heading", "text": "How to check", "context": "sigmond/x.md", "href": "/b"}]
+    out = _run(f"var i = {json.dumps(idx)}; CommandsPage.renderHits(box, i, 'check');",
+               "[box.children[0].tag, box.children[0].open, all(box, n => n.tag === 'a').map(n => n.attrs.href)]")
+    assert out == ["details", False, ["/b"]]
+
+
+def test_a_programs_row_says_what_it_does_once():
+    ref = _ref([_prog("p", [_cmd("p", help="", description="records things"), _cmd("p go")]),
+                _prog("q", [_cmd("q", help="", description="first line\nsecond"), _cmd("q go")]),
+                _prog("r", [_cmd("r", help="", description="r")])])
+    out = _render(ref, "box.children.filter(n => n.attrs.id).map(n =>"
+                       " [text(byClass(n, 'cmd-help')[0]), byClass(n, 'cmd-desc').map(text)])")
+    assert out == [["records things", []], ["", ["first line\nsecond"]], ["", []]]
+
+
+def test_a_plain_flag_carries_no_default_and_no_count():
+    flag = {"name": "x", "flags": ["--x"], "kind": "flag", "help": "", "choices": None,
+            "default": "False", "required": False, "nargs": "0", "metavar": None}
+    opt = dict(flag, flags=["--y"], default="5", nargs="+")
+    ref = _ref([_prog("p", [_cmd("p go", arguments=[flag, opt])])])
+    out = _render(ref, "all(box, n => n.tag === 'tr').slice(1).map(n => text(n.children[3]))")
+    assert out == ["", "default: 5; nargs: +"]

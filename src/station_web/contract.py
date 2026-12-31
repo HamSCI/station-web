@@ -71,6 +71,8 @@ def build_inventory(settings: Settings) -> dict:
                                            str(settings.timing_status_dir)],
                 # hf-timestd's WWVB decode ledger, read-only (Timing page)
                 "wwvb_ledger": str(settings.wwvb_dir),
+                # hf-timestd's record of WWVB's carrier phase, read-only (WWV/H page)
+                "wwvb_phase": str(settings.data_root / "wwvb_phase"),
             },
         },
         "serves": {"http": {"bind": settings.web_bind, "port": settings.web_port}},
